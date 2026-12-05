@@ -47,9 +47,32 @@ class CarvePageLoader
             array_shift($children);
         }
 
+        if ($page->summary === null) {
+            $page->summary = $this->regionSummary($source);
+        }
+
         $tree->children = $children;
 
         return new CarveDocument($page, $tree);
+    }
+
+    /**
+     * The plain text of a `%% #region summary` region: the teaser stays in the body, and the markers render nothing.
+     */
+    private function regionSummary(string $source): ?string
+    {
+        if (!str_contains($source, '#region summary')) {
+            return null;
+        }
+        $range = Carve::selectIncludeRegion($source, 'summary', 'carve');
+        if (!$range['ok'] || $range['end'] < $range['start']) {
+            return null;
+        }
+        $lines = array_slice(explode("\n", $source), $range['start'] - 1, $range['end'] - $range['start'] + 1);
+        $blocks = Carve::parse(implode("\n", $lines))->children ?? [];
+        $text = implode(' ', array_map(static fn(Node $block): string => Carve::plainText($block), $blocks));
+
+        return trim((string)preg_replace('/\s+/u', ' ', $text)) ?: null;
     }
 
     private function metadata(Node $frontmatter): ?CarvePage
