@@ -54,7 +54,7 @@ Metadata:
 
 - **Frontmatter** is read from Carve's parsed tree. A block without a format name, `---yaml` and `---json` are read; other formats, such as TOML, are skipped and the page has no metadata. The keys are MiDy's: `title`, `summary`, `tags`, `slug`, `hidden`, `routable`, `publishDate`, `lastModifiedDate`, plus any other key, which lands in `other`.
 - **Title**: without a `title` key, a level-1 heading that opens the document is the title, and it is removed from the body, because the layout writes the title. A level-1 heading later in the page is a heading.
-- **Summary**: without a `summary` key, the plain text of a `summary` region is the summary. The region markers render nothing, so the text stays on the page.
+- **Summary**: the `summary` key, else the `excerpt` key (the name carve-press and wp-carve use), else the plain text of a `summary` region. The region markers render nothing, so the text stays on the page.
 
 Quote dates in YAML. MiDy reads an unquoted `2026-12-01 10:00:00` as a number and rejects it.
 

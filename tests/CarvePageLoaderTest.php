@@ -66,6 +66,11 @@ class CarvePageLoaderTest extends TestCase
         );
     }
 
+    public function testExcerptKeyIsSummary(): void
+    {
+        $this->assertSame('From the excerpt key.', $this->load('excerpt')->page->summary);
+    }
+
     public function testRulesAndTablesAreNoFrontmatter(): void
     {
         $document = $this->load('rules');
