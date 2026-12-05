@@ -1,0 +1,8 @@
+{layout template('layout.latte'), currentPage: $currentPage, query: $query}
+{*---
+title: Blog
+---*}
+{define title}{$currentPage->title}{/define}
+{block content}
+{* A cold page index lists a folder only once it was loaded. *}{var $folder = folder($currentPage->path)}{foreach pageQuery(folder: $currentPage->path)->items as $page}<article data-path="{$page->path}">{$page->summary}</article>{/foreach}
+{/block}

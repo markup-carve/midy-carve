@@ -1,0 +1,6 @@
+{layout template('layout.latte'), currentPage: $currentPage, query: $query}
+{*---
+title: Filter
+---*}
+{define title}{$currentPage->title}{/define}
+{block content}{='Via the *filter*.'|carve}{/block}

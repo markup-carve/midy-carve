@@ -1,12 +1,61 @@
 {
     "name": "markup-carve/midy-carve",
-    "description": "Carve page support for the MiDy site framework",
+    "description": "Carve pages and a Carve template filter for MiDy sites.",
     "type": "library",
     "license": "MIT",
+    "keywords": [
+        "carve",
+        "markup",
+        "midy",
+        "latte",
+        "static-site"
+    ],
+    "homepage": "https://markup-carve.github.io/carve/",
+    "support": {
+        "issues": "https://github.com/markup-carve/midy-carve/issues",
+        "source": "https://github.com/markup-carve/midy-carve"
+    },
+    "authors": [
+        {
+            "name": "Mark Scherer",
+            "homepage": "https://github.com/dereuromark"
+        }
+    ],
     "require": {
-        "php": "~8.5",
+        "php": "^8.5",
         "crell/midy": "^0.5.2",
         "markup-carve/carve-php": "^0.2"
     },
-    "autoload": {"psr-4": {"MarkupCarve\\MiDy\\": "src/"}}
+    "require-dev": {
+        "php-collective/code-sniffer": "^0.6.8",
+        "phpstan/phpstan": "^2.2",
+        "phpunit/phpunit": "^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "MarkupCarve\\MiDy\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "MarkupCarve\\MiDy\\Test\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "check": [
+            "@cs-check",
+            "@stan",
+            "@test"
+        ],
+        "cs-check": "phpcs --colors --parallel=16",
+        "cs-fix": "phpcbf --colors --parallel=16",
+        "stan": "phpstan analyze",
+        "test": "phpunit"
+    }
 }

@@ -27,9 +27,16 @@ use Psr\Http\Message\ServerRequestInterface;
 class CarveLatteHandler implements PageHandler
 {
     public private(set) array $supportedMethods = ['GET'];
+
     public private(set) array $supportedExtensions = ['crv'];
 
     /**
+     * @param \Crell\Carica\ResponseBuilder $builder
+     * @param \Crell\MiDy\Services\ResponseCacher $cacher
+     * @param \MarkupCarve\MiDy\CarvePageLoader $loader
+     * @param \Crell\MiDy\LatteTheme\LatteThemeExtension $themeExtension
+     * @param \Crell\MiDy\Services\TemplateRenderer $renderer
+     * @param \Crell\MiDy\Config\MarkdownLatteConfiguration $config
      * @param array<string, mixed> $renderOptions carve-php render options, such as `headingShift` or `extensions`
      */
     public function __construct(
@@ -40,14 +47,20 @@ class CarveLatteHandler implements PageHandler
         private readonly TemplateRenderer $renderer,
         private readonly MarkdownLatteConfiguration $config,
         private readonly array $renderOptions = [],
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request, Page $page, string $ext): ?RouteResult
     {
+        $variant = $page->variant($ext);
+        if ($variant === null) {
+            return null;
+        }
+
         return new RouteSuccess(
             action: $this->action(...),
             arguments: [
-                'file' => $page->variant($ext)->physicalPath,
+                'file' => $variant->physicalPath,
                 'page' => $page,
                 'query' => $request->getQueryParams(),
             ],
@@ -64,6 +77,9 @@ class CarveLatteHandler implements PageHandler
     }
 
     /**
+     * @param \Psr\Http\Message\ServerRequestInterface $request
+     * @param \Crell\MiDy\PageTree\Page $page
+     * @param \Crell\MiDy\PageTree\PhysicalPath $file
      * @param array<string, string|int|float> $query
      */
     public function action(ServerRequestInterface $request, Page $page, PhysicalPath $file, array $query): ResponseInterface
@@ -74,7 +90,8 @@ class CarveLatteHandler implements PageHandler
                 return $this->builder->notFound('');
             }
 
-            $template = $this->themeExtension->findTemplatePath($page->other['template'] ?? $this->config->defaultPageTemplate);
+            $template = $page->other['template'] ?? null;
+            $template = $this->themeExtension->findTemplatePath(is_string($template) ? $template : $this->config->defaultPageTemplate);
 
             $result = $this->renderer->render($template, [
                 'currentPage' => $page,

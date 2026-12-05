@@ -1,0 +1,9 @@
+---yaml
+title: YAML page
+summary: From the frontmatter.
+tags: [a, b]
+hidden: true
+custom: value
+---
+
+Body.

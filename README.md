@@ -1,0 +1,71 @@
+# Carve for MiDy
+
+[![CI](https://img.shields.io/github/actions/workflow/status/markup-carve/midy-carve/ci.yml?branch=main&style=flat-square)](https://github.com/markup-carve/midy-carve/actions)
+[![PHP Version](https://img.shields.io/badge/php-%3E%3D8.5-8892BF.svg?style=flat-square)](https://php.net)
+[![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
+
+Adds [Carve](https://markup-carve.github.io/carve/) pages to sites built with [MiDy](https://github.com/Crell/MiDy). A `.crv` file in `routes/` becomes a page, next to MiDy's own Markdown, Latte, PHP and static pages. Templates get a `|carve` filter.
+
+## Install
+
+```sh
+composer require markup-carve/midy-carve
+```
+
+Register it in your app class, which extends MiDy:
+
+```php
+namespace App;
+
+use Crell\MiDy\MiDy;
+use DI\ContainerBuilder;
+use MarkupCarve\MiDy\CarveSupport;
+
+class App extends MiDy
+{
+    protected function extendContainer(ContainerBuilder $containerBuilder): void
+    {
+        CarveSupport::register($containerBuilder);
+    }
+}
+```
+
+`register()` takes carve-php render options as a second argument, for example `['headingShift' => 1]`. They apply to pages and to the filter.
+
+## Pages
+
+A `.crv` page uses the same page template as a Markdown page: `page.latte`, or the `template` set in the frontmatter or in `folder.midy`. MiDy's ordering prefixes, `folder.midy` defaults, listings and `pageQuery()` work as they do for Markdown.
+
+```crv
+---
+title: First post
+publishDate: '2026-12-01 10:00:00'
+tags: [carve]
+---
+
+%% #region summary
+This paragraph shows on the page and in listings.
+%% #endregion
+
+The rest of the post.
+```
+
+Metadata:
+
+- **Frontmatter** is read from Carve's parsed tree. A block without a format name, `---yaml` and `---json` are read; other formats, such as TOML, are skipped and the page has no metadata. The keys are MiDy's: `title`, `summary`, `tags`, `slug`, `hidden`, `routable`, `publishDate`, `lastModifiedDate`, plus any other key, which lands in `other`.
+- **Title**: without a `title` key, a level-1 heading that opens the document is the title, and it is removed from the body, because the layout writes the title. A level-1 heading later in the page is a heading.
+- **Summary**: without a `summary` key, the plain text of a `summary` region is the summary. The region markers render nothing, so the text stays on the page.
+
+Quote dates in YAML. MiDy reads an unquoted `2026-12-01 10:00:00` as a number and rejects it.
+
+## The `|carve` filter
+
+```latte
+{$teaser|carve}
+```
+
+The filter removes the indentation the lines share before rendering, like MiDy's `|markdown`.
+
+## License
+
+MIT. MiDy itself is AGPL-3.0-or-later; a site that uses both is subject to MiDy's license.

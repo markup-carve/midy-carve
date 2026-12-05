@@ -17,9 +17,9 @@ class CarveLatteExtension extends Extension
     /**
      * @param array<string, mixed> $renderOptions
      */
-    public function __construct(
-        private readonly array $renderOptions = [],
-    ) {}
+    public function __construct(private readonly array $renderOptions = [])
+    {
+    }
 
     public function getFilters(): array
     {
@@ -37,11 +37,11 @@ class CarveLatteExtension extends Extension
     {
         $lines = explode("\n", $s);
         $indents = array_map(
-            static fn(string $line): int => strlen($line) - strlen(ltrim($line, ' ')),
-            array_filter($lines, static fn(string $line): bool => trim($line) !== ''),
+            static fn (string $line): int => strlen($line) - strlen(ltrim($line, ' ')),
+            array_filter($lines, static fn (string $line): bool => trim($line) !== ''),
         );
         $cut = $indents ? min($indents) : 0;
 
-        return implode("\n", array_map(static fn(string $line): string => substr($line, $cut), $lines));
+        return implode("\n", array_map(static fn (string $line): string => substr($line, $cut), $lines));
     }
 }

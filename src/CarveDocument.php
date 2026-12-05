@@ -11,8 +11,7 @@ use MarkupCarve\Carve\Node;
  */
 final readonly class CarveDocument
 {
-    public function __construct(
-        public CarvePage $page,
-        public Node $body,
-    ) {}
+    public function __construct(public CarvePage $page, public Node $body)
+    {
+    }
 }

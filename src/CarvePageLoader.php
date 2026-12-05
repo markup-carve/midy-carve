@@ -14,7 +14,7 @@ class CarvePageLoader
     /**
      * Frontmatter format names Serde can read; an unnamed block is YAML, as in MiDy's Markdown pages.
      */
-    private const array Formats = [
+    private const array FORMATS = [
         '' => 'yaml',
         'yaml' => 'yaml',
         'yml' => 'yaml',
@@ -23,7 +23,8 @@ class CarvePageLoader
 
     public function __construct(
         private readonly Serde $serde = new SerdeCommon(),
-    ) {}
+    ) {
+    }
 
     public function load(string $file): ?CarveDocument
     {
@@ -70,15 +71,17 @@ class CarvePageLoader
         }
         $lines = array_slice(explode("\n", $source), $range['start'] - 1, $range['end'] - $range['start'] + 1);
         $blocks = Carve::parse(implode("\n", $lines))->children ?? [];
-        $text = implode(' ', array_map(static fn(Node $block): string => Carve::plainText($block), $blocks));
+        $text = implode(' ', array_map(static fn (Node $block): string => Carve::plainText($block), $blocks));
 
         return trim((string)preg_replace('/\s+/u', ' ', $text)) ?: null;
     }
 
     private function metadata(Node $frontmatter): ?CarvePage
     {
-        $format = self::Formats[strtolower((string)($frontmatter->f['format'] ?? ''))] ?? null;
-        $value = trim((string)($frontmatter->f['value'] ?? ''));
+        $format = $frontmatter->f['format'] ?? '';
+        $format = is_string($format) ? self::FORMATS[strtolower($format)] ?? null : null;
+        $value = $frontmatter->f['value'] ?? '';
+        $value = is_string($value) ? trim($value) : '';
         if ($format === null || $value === '') {
             return null;
         }

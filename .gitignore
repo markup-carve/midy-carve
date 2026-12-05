@@ -1,4 +1,6 @@
-vendor/
-composer.lock
+/composer.lock
+/.phpcs.cache
+/.phpunit.cache/
+/vendor/
 _*.md
 /_*/

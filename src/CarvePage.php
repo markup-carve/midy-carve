@@ -14,7 +14,14 @@ use DateTimeImmutable;
 class CarvePage implements ParsedFrontmatter
 {
     /**
-     * @param list<string> $tags
+     * @param string|null $title
+     * @param string|null $summary
+     * @param list<string>|null $tags
+     * @param \DateTimeImmutable|null $lastModifiedDate
+     * @param \DateTimeImmutable|null $publishDate
+     * @param bool|null $routable
+     * @param bool|null $hidden
+     * @param string|null $slug
      * @param array<string, mixed> $other
      */
     public function __construct(
@@ -28,5 +35,6 @@ class CarvePage implements ParsedFrontmatter
         public ?DateTimeImmutable $lastModifiedDate = null,
         #[Field(flatten: true)]
         public array $other = [],
-    ) {}
+    ) {
+    }
 }
