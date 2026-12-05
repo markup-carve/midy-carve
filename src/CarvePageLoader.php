@@ -48,6 +48,11 @@ class CarvePageLoader
             array_shift($children);
         }
 
+        // `excerpt` is the key carve-press and wp-carve read.
+        $excerpt = $page->other['excerpt'] ?? null;
+        if ($page->summary === null && is_string($excerpt) && $excerpt !== '') {
+            $page->summary = $excerpt;
+        }
         if ($page->summary === null) {
             $page->summary = $this->regionSummary($source);
         }
