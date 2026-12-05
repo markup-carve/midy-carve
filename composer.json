@@ -1,0 +1,12 @@
+{
+    "name": "markup-carve/midy-carve",
+    "description": "Carve page support for the MiDy site framework",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "~8.5",
+        "crell/midy": "^0.5.2",
+        "markup-carve/carve-php": "^0.2"
+    },
+    "autoload": {"psr-4": {"MarkupCarve\\MiDy\\": "src/"}}
+}
