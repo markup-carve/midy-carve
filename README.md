@@ -2,7 +2,6 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/markup-carve/midy-carve/ci.yml?branch=main&style=flat-square)](https://github.com/markup-carve/midy-carve/actions)
 [![PHP Version](https://img.shields.io/badge/php-%3E%3D8.5-8892BF.svg?style=flat-square)](https://php.net)
-[![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 
 Adds [Carve](https://markup-carve.github.io/carve/) pages to sites built with [MiDy](https://github.com/Crell/MiDy). A `.crv` file in `routes/` becomes a page, next to MiDy's own Markdown, Latte, PHP and static pages. Templates get a `|carve` filter.
 
