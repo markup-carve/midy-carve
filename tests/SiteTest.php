@@ -69,4 +69,16 @@ class SiteTest extends TestCase
         $this->assertSame(200, $response->getStatusCode(), $body);
         $this->assertStringContainsString($expected, $body);
     }
+
+    public function testSharedPathServesOneVariant(): void
+    {
+        $response = self::$app->handle(new Psr17Factory()->createServerRequest('GET', 'http://localhost/collision'));
+        $body = (string)$response->getBody();
+
+        $this->assertSame(200, $response->getStatusCode(), $body);
+        $this->assertTrue(
+            str_contains($body, '<p>Carve variant.</p>') || str_contains($body, '<p>Markdown variant.</p>'),
+            $body,
+        );
+    }
 }
