@@ -21,11 +21,12 @@ final class CarveSupport
     /**
      * @param \DI\ContainerBuilder<\DI\Container> $builder
      * @param \MarkupCarve\Carve\Options|null $renderOptions
+     * @param bool $keepTitleHeading Keep a leading title heading in the body
      */
-    public static function register(ContainerBuilder $builder, ?Options $renderOptions = null): void
+    public static function register(ContainerBuilder $builder, ?Options $renderOptions = null, bool $keepTitleHeading = false): void
     {
         $builder->addDefinitions([
-            CarvePageLoader::class => autowire(),
+            CarvePageLoader::class => autowire()->constructorParameter('keepTitleHeading', $keepTitleHeading),
             CarveFileParser::class => autowire(),
             CarveLatteHandler::class => autowire()->constructorParameter('renderOptions', $renderOptions),
             CarveLatteExtension::class => autowire()->constructorParameter('renderOptions', $renderOptions),

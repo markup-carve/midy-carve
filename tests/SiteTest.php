@@ -55,6 +55,8 @@ class SiteTest extends TestCase
             'filter' => ['/filter', '<p>Via the <strong>filter</strong>.</p>'],
             'region summary in listing' => ['/blog', '<article data-path="/blog/post">The teaser.</article>'],
             'region in post body' => ['/blog/post', '<p>The teaser.</p>'],
+            'explicit carve variant' => ['/collision.crv', '<p>Carve variant.</p>'],
+            'explicit markdown variant' => ['/collision.md', '<p>Markdown variant.</p>'],
         ];
     }
 
@@ -66,5 +68,17 @@ class SiteTest extends TestCase
 
         $this->assertSame(200, $response->getStatusCode(), $body);
         $this->assertStringContainsString($expected, $body);
+    }
+
+    public function testSharedPathServesOneVariant(): void
+    {
+        $response = self::$app->handle(new Psr17Factory()->createServerRequest('GET', 'http://localhost/collision'));
+        $body = (string)$response->getBody();
+
+        $this->assertSame(200, $response->getStatusCode(), $body);
+        $this->assertTrue(
+            str_contains($body, '<p>Carve variant.</p>') || str_contains($body, '<p>Markdown variant.</p>'),
+            $body,
+        );
     }
 }

@@ -47,6 +47,14 @@ class CarvePageLoaderTest extends TestCase
         $this->assertSame('<p>Body.</p>', Carve::render($document->body));
     }
 
+    public function testLeadingHeadingCanRemainInBody(): void
+    {
+        $document = new CarvePageLoader(keepTitleHeading: true)->load(__DIR__ . '/fixtures/pages/heading.crv');
+        $this->assertNotNull($document);
+        $this->assertSame('Heading title', $document->page->title);
+        $this->assertStringContainsString('<h1>Heading title</h1>', Carve::render($document->body));
+    }
+
     public function testLaterHeadingIsNoTitle(): void
     {
         $document = $this->load('later-heading');

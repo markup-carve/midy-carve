@@ -26,6 +26,7 @@ class CarvePageLoader
 
     public function __construct(
         private readonly Serde $serde = new SerdeCommon(),
+        private readonly bool $keepTitleHeading = false,
     ) {
     }
 
@@ -48,7 +49,9 @@ class CarvePageLoader
         // Without a frontmatter title, a leading level-1 heading is the title, as MiDy does for Markdown.
         if ($page->title === null && $children && $children[0] instanceof Heading && $children[0]->level === 1) {
             $page->title = Carve::plainText($children[0]);
-            array_shift($children);
+            if (!$this->keepTitleHeading) {
+                array_shift($children);
+            }
         }
 
         // `excerpt` is the key carve-press and wp-carve read.
