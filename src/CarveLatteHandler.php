@@ -18,6 +18,7 @@ use Crell\MiDy\Services\ResponseCacher;
 use Crell\MiDy\Services\TemplateRenderer;
 use Latte\Runtime\Html;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Options;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -37,7 +38,7 @@ class CarveLatteHandler implements PageHandler
      * @param \Crell\MiDy\LatteTheme\LatteThemeExtension $themeExtension
      * @param \Crell\MiDy\Services\TemplateRenderer $renderer
      * @param \Crell\MiDy\Config\MarkdownLatteConfiguration $config
-     * @param array<string, mixed> $renderOptions carve-php render options, such as `headingShift` or `extensions`
+     * @param \MarkupCarve\Carve\Options|null $renderOptions
      */
     public function __construct(
         private readonly ResponseBuilder $builder,
@@ -46,7 +47,7 @@ class CarveLatteHandler implements PageHandler
         private readonly LatteThemeExtension $themeExtension,
         private readonly TemplateRenderer $renderer,
         private readonly MarkdownLatteConfiguration $config,
-        private readonly array $renderOptions = [],
+        private readonly ?Options $renderOptions = null,
     ) {
     }
 

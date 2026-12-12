@@ -8,16 +8,14 @@ use Latte\Extension;
 use Latte\Runtime\FilterInfo;
 use Latte\Runtime\Html;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Options;
 
 /**
  * The `|carve` filter, the Carve counterpart of MiDy's `|markdown`.
  */
 class CarveLatteExtension extends Extension
 {
-    /**
-     * @param array<string, mixed> $renderOptions
-     */
-    public function __construct(private readonly array $renderOptions = [])
+    public function __construct(private readonly ?Options $renderOptions = null)
     {
     }
 

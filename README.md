@@ -30,7 +30,7 @@ class App extends MiDy
 }
 ```
 
-`register()` takes carve-php render options as a second argument, for example `['headingShift' => 1]`. They apply to pages and to the filter.
+`register()` takes carve-php `Options` as a second argument, for example `new \MarkupCarve\Carve\Options(headingShift: 1)`. They apply to pages and to the filter.
 
 ## Pages
 

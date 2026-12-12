@@ -6,8 +6,11 @@ namespace MarkupCarve\MiDy;
 
 use Crell\Serde\Serde;
 use Crell\Serde\SerdeCommon;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
 
 class CarvePageLoader
 {
@@ -34,16 +37,16 @@ class CarvePageLoader
         }
 
         $tree = Carve::parse($source);
-        $children = $tree->children ?? [];
+        $children = $tree->children;
 
         $page = new CarvePage();
-        if ($children && $children[0]->type === 'frontmatter') {
+        if ($children && $children[0] instanceof Frontmatter) {
             $page = $this->metadata($children[0]) ?? $page;
             array_shift($children);
         }
 
         // Without a frontmatter title, a leading level-1 heading is the title, as MiDy does for Markdown.
-        if ($page->title === null && $children && $children[0]->type === 'heading' && ($children[0]->f['level'] ?? 0) === 1) {
+        if ($page->title === null && $children && $children[0] instanceof Heading && $children[0]->level === 1) {
             $page->title = Carve::plainText($children[0]);
             array_shift($children);
         }
@@ -57,9 +60,7 @@ class CarvePageLoader
             $page->summary = $this->regionSummary($source);
         }
 
-        $tree->children = $children;
-
-        return new CarveDocument($page, $tree);
+        return new CarveDocument($page, $tree->withChildren($children));
     }
 
     /**
@@ -70,23 +71,20 @@ class CarvePageLoader
         if (!str_contains($source, '#region summary')) {
             return null;
         }
-        $range = Carve::selectIncludeRegion($source, 'summary', 'carve');
-        if (!$range['ok'] || $range['end'] < $range['start']) {
+        $range = Carve::includeRegion($source, 'summary');
+        if (!$range->ok || $range->end < $range->start) {
             return null;
         }
-        $lines = array_slice(explode("\n", $source), $range['start'] - 1, $range['end'] - $range['start'] + 1);
-        $blocks = Carve::parse(implode("\n", $lines))->children ?? [];
-        $text = implode(' ', array_map(static fn (Node $block): string => Carve::plainText($block), $blocks));
+        $blocks = Carve::parse($range->text)->children;
+        $text = implode(' ', array_map(static fn (BlockContent $block): string => $block instanceof Node ? Carve::plainText($block) : '', $blocks));
 
         return trim((string)preg_replace('/\s+/u', ' ', $text)) ?: null;
     }
 
-    private function metadata(Node $frontmatter): ?CarvePage
+    private function metadata(Frontmatter $frontmatter): ?CarvePage
     {
-        $format = $frontmatter->f['format'] ?? '';
-        $format = is_string($format) ? self::FORMATS[strtolower($format)] ?? null : null;
-        $value = $frontmatter->f['value'] ?? '';
-        $value = is_string($value) ? trim($value) : '';
+        $format = self::FORMATS[strtolower($frontmatter->format)] ?? null;
+        $value = trim($frontmatter->value);
         if ($format === null || $value === '') {
             return null;
         }
