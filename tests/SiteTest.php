@@ -55,6 +55,8 @@ class SiteTest extends TestCase
             'filter' => ['/filter', '<p>Via the <strong>filter</strong>.</p>'],
             'region summary in listing' => ['/blog', '<article data-path="/blog/post">The teaser.</article>'],
             'region in post body' => ['/blog/post', '<p>The teaser.</p>'],
+            'explicit carve variant' => ['/collision.crv', '<p>Carve variant.</p>'],
+            'explicit markdown variant' => ['/collision.md', '<p>Markdown variant.</p>'],
         ];
     }
 

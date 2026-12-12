@@ -32,9 +32,13 @@ class App extends MiDy
 
 `register()` takes carve-php `Options` as a second argument, for example `new \MarkupCarve\Carve\Options(headingShift: 1)`. They apply to pages and to the filter.
 
+For a layout that does not write the page title, pass `keepTitleHeading: true` as the third argument. A leading level-1 heading still supplies the page title, but remains in the rendered body. Use `headingShift` in the second argument if the body heading needs a different level.
+
 ## Pages
 
 A `.crv` page uses the same page template as a Markdown page: `page.latte`, or the `template` set in the frontmatter or in `folder.midy`. MiDy's ordering prefixes, `folder.midy` defaults, listings and `pageQuery()` work as they do for Markdown.
+
+If `about.crv` and `about.md` share a folder, MiDy groups them as variants of `/about`. Explicit `/about.crv` and `/about.md` requests select their respective files. For `/about`, MiDy visits the variants in stored order; its page title and summary come from the first file in that order. Equal-order files can depend on filesystem iteration order, so the route may serve either variant and the index metadata may come from either file. Use one file per logical path while migrating pages between formats.
 
 ```crv
 ---
