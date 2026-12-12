@@ -8,6 +8,7 @@ use Crell\MiDy\PageTree\Parser\MultiplexedFileParser;
 use Crell\MiDy\PageTree\Router\PageTreeRouter;
 use DI\ContainerBuilder;
 use Latte\Engine;
+use MarkupCarve\Carve\Options;
 use Psr\Container\ContainerInterface;
 use function DI\autowire;
 use function DI\decorate;
@@ -19,9 +20,9 @@ final class CarveSupport
 {
     /**
      * @param \DI\ContainerBuilder<\DI\Container> $builder
-     * @param array<string, mixed> $renderOptions carve-php render options for pages and the filter
+     * @param \MarkupCarve\Carve\Options|null $renderOptions
      */
-    public static function register(ContainerBuilder $builder, array $renderOptions = []): void
+    public static function register(ContainerBuilder $builder, ?Options $renderOptions = null): void
     {
         $builder->addDefinitions([
             CarvePageLoader::class => autowire(),
