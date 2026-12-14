@@ -26,31 +26,16 @@ final class RenderPageBench
     public function setUp(): void
     {
         $_SERVER['ENABLE_CACHE'] = 'false';
-        $root = dirname(__DIR__) . '/_bench-run-' . getmypid();
-        $routes = $root . '/routes';
-        $templates = $root . '/templates';
-        if (!is_dir($routes)) {
-            mkdir($routes, recursive: true);
-        }
-        if (!is_dir($templates)) {
-            mkdir($templates, recursive: true);
-        }
-
-        $sentence = 'A page of ordinary words lets both parsers do representative work while the template stays the same.';
-        $words = explode(' ', str_repeat($sentence . ' ', 6));
-        $paragraph = implode(' ', array_slice($words, 0, 100));
-        $body = str_repeat($paragraph . "\n\n", 20);
-        file_put_contents($routes . '/page.crv', "# Bench page\n\n" . $body);
-        file_put_contents($routes . '/page.md', "# Bench page\n\n" . $body);
-        file_put_contents($templates . '/layout.latte', "{contentType text/html}\n<main>{block content}{/block}</main>\n");
+        $fixtures = __DIR__ . '/fixtures';
+        $cache = sys_get_temp_dir() . '/midy-carve-bench-cache-' . getmypid();
 
         $this->app = new class (
             appRoot: dirname(__DIR__),
-            routesPath: $routes,
-            templatesPath: $templates,
-            cachePath: $root . '/cache',
-            configPath: $root . '/config',
-            publicPath: $root . '/public',
+            routesPath: $fixtures . '/routes',
+            templatesPath: $fixtures . '/templates',
+            cachePath: $cache . '/cache',
+            configPath: $cache . '/config',
+            publicPath: $cache . '/public',
             baseUrl: 'http://localhost/',
         ) extends MiDy {
             protected function extendContainer(ContainerBuilder $containerBuilder): void

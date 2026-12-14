@@ -90,7 +90,7 @@ Run the page benchmark after installing development dependencies:
 vendor/bin/phpbench run benchmarks/RenderPageBench.php --bootstrap=vendor/autoload.php --report=aggregate
 ```
 
-It serves matching 2,000-word `.crv` and `.md` pages through MiDy with HTTP caching disabled. The fixture and app are prepared before timing. On PHP 8.5.13, Callgrind measured 7.98 million instructions per warm Carve request and 8.51 million per Markdown request after subtracting setup. The costs were comparable, so Carve pages continue to render on each uncached request.
+It serves matching 2,000-word `.crv` and `.md` pages through MiDy with HTTP caching disabled. The app is prepared before timing. On PHP 8.5.13, Callgrind measured 7.97 million instructions per warm Carve request and 8.51 million per Markdown request after subtracting setup. The costs were comparable, so Carve pages continue to render on each uncached request.
 
 ## License
 

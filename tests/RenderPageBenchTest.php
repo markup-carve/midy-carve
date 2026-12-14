@@ -14,13 +14,14 @@ final class RenderPageBenchTest extends TestCase
         $benchmark = new RenderPageBench();
         $benchmark->setUp();
 
-        $routes = dirname(__DIR__) . '/_bench-run-' . getmypid() . '/routes';
+        $routes = dirname(__DIR__) . '/benchmarks/fixtures/routes';
         $carve = file_get_contents($routes . '/page.crv');
         $markdown = file_get_contents($routes . '/page.md');
 
-        $this->assertSame($carve, $markdown);
         $this->assertIsString($carve);
-        $body = substr($carve, strlen("# Bench page\n\n"));
+        $this->assertIsString($markdown);
+        $body = substr($carve, strlen("= Bench page\n\n"));
+        $this->assertSame(trim($body), trim(substr($markdown, strlen("# Bench page\n\n"))));
         $this->assertCount(2000, preg_split('/\s+/', trim($body)) ?: []);
 
         $benchmark->benchCarvePage();
