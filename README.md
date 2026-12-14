@@ -82,6 +82,16 @@ The post body.
 
 The filter removes the indentation the lines share before rendering, like MiDy's `|markdown`.
 
+## Render cost
+
+Run the page benchmark after installing development dependencies:
+
+```sh
+vendor/bin/phpbench run benchmarks/RenderPageBench.php --bootstrap=vendor/autoload.php --report=aggregate
+```
+
+It serves matching 2,000-word `.crv` and `.md` pages through MiDy with HTTP caching disabled. The fixture and app are prepared before timing. On PHP 8.5.13, Callgrind measured 7.98 million instructions per warm Carve request and 8.51 million per Markdown request after subtracting setup. The costs were comparable, so Carve pages continue to render on each uncached request.
+
 ## License
 
 MIT. MiDy itself is AGPL-3.0-or-later; a site that uses both is subject to MiDy's license.
