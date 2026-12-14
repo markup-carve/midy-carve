@@ -111,7 +111,7 @@ class CarvePageLoader
         $metadata = Toml::decode($value, TomlVersion::V10);
         foreach (['publishDate', 'lastModifiedDate'] as $dateField) {
             if (($metadata[$dateField] ?? null) instanceof DateTimeInterface) {
-                $metadata[$dateField] = $metadata[$dateField]->format(DateTimeInterface::ATOM);
+                $metadata[$dateField] = $metadata[$dateField]->format('Y-m-d\TH:i:s.uP');
             }
         }
 

@@ -52,6 +52,13 @@ class CarvePageLoaderTest extends TestCase
         $this->assertSame('<p>Body.</p>', Carve::render($document->body));
     }
 
+    public function testTomlFractionalDatetime(): void
+    {
+        $document = $this->load('toml-fractional');
+
+        $this->assertSame('2026-12-01T10:00:00.123456+00:00', $document->page->publishDate?->format('Y-m-d\TH:i:s.uP'));
+    }
+
     public function testLeadingHeadingBecomesTitle(): void
     {
         $document = $this->load('heading');
