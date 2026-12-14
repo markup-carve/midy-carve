@@ -31,11 +31,24 @@ class CarvePageLoaderTest extends TestCase
         $this->assertSame(['x'], $document->page->tags);
     }
 
-    public function testUnreadableFormatKeepsBodyWithoutMetadata(): void
+    public function testTomlFrontmatter(): void
     {
         $document = $this->load('toml');
 
-        $this->assertNull($document->page->title);
+        $this->assertSame('TOML page', $document->page->title);
+        $this->assertSame('<p>Body.</p>', Carve::render($document->body));
+    }
+
+    public function testTomlDatesAndOtherMetadata(): void
+    {
+        $document = $this->load('toml-metadata');
+
+        $this->assertSame('Dated page', $document->page->title);
+        $this->assertSame(['carve', 'toml'], $document->page->tags);
+        $this->assertTrue($document->page->hidden);
+        $this->assertSame('custom value', $document->page->other['custom'] ?? null);
+        $this->assertSame('2026-12-01T10:00:00+00:00', $document->page->publishDate?->format(DATE_ATOM));
+        $this->assertSame('2026-12-02T12:30:00+02:00', $document->page->lastModifiedDate?->format(DATE_ATOM));
         $this->assertSame('<p>Body.</p>', Carve::render($document->body));
     }
 

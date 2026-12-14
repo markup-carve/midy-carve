@@ -6,11 +6,14 @@ namespace MarkupCarve\MiDy;
 
 use Crell\Serde\Serde;
 use Crell\Serde\SerdeCommon;
+use DateTimeInterface;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
+use PhpCollective\Toml\Toml;
+use PhpCollective\Toml\TomlVersion;
 
 class CarvePageLoader
 {
@@ -86,6 +89,10 @@ class CarvePageLoader
 
     private function metadata(Frontmatter $frontmatter): ?CarvePage
     {
+        if (strtolower($frontmatter->format) === 'toml') {
+            return $this->tomlMetadata(trim($frontmatter->value));
+        }
+
         $format = self::FORMATS[strtolower($frontmatter->format)] ?? null;
         $value = trim($frontmatter->value);
         if ($format === null || $value === '') {
@@ -93,5 +100,21 @@ class CarvePageLoader
         }
 
         return $this->serde->deserialize($value, from: $format, to: CarvePage::class);
+    }
+
+    private function tomlMetadata(string $value): ?CarvePage
+    {
+        if ($value === '' || !class_exists(Toml::class)) {
+            return null;
+        }
+
+        $metadata = Toml::decode($value, TomlVersion::V10);
+        foreach (['publishDate', 'lastModifiedDate'] as $dateField) {
+            if (($metadata[$dateField] ?? null) instanceof DateTimeInterface) {
+                $metadata[$dateField] = $metadata[$dateField]->format(DateTimeInterface::ATOM);
+            }
+        }
+
+        return $this->serde->deserialize($metadata, from: 'array', to: CarvePage::class);
     }
 }

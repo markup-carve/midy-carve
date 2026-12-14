@@ -1,0 +1,10 @@
+---toml
+title = "Dated page"
+tags = ["carve", "toml"]
+hidden = true
+custom = "custom value"
+publishDate = 2026-12-01T10:00:00Z
+lastModifiedDate = 2026-12-02T12:30:00+02:00
+---
+
+Body.
