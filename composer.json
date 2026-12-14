@@ -29,8 +29,12 @@
     },
     "require-dev": {
         "php-collective/code-sniffer": "^0.6.8",
+        "php-collective/toml": "^0.1.5",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^12.5"
+    },
+    "suggest": {
+        "php-collective/toml": "Read TOML 1.0 frontmatter in Carve pages."
     },
     "autoload": {
         "psr-4": {
