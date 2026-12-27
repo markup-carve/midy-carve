@@ -158,7 +158,7 @@ class CarvePageLoader
         $after = $this->renderedIds($tree->withChildren($rest));
         foreach ($this->renderedIds($tree) as $index => $id) {
             // The title is the first heading.
-            if (isset($links["#$id"]) && ($index === 0 || $id !== ($after[$index - 1] ?? null))) {
+            if ($id !== null && isset($links["#$id"]) && ($index === 0 || $id !== ($after[$index - 1] ?? null))) {
                 return true;
             }
         }

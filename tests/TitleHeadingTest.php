@@ -51,6 +51,13 @@ class TitleHeadingTest extends TestCase
         $this->assertStringContainsString('<section id="Step-2">', $html);
     }
 
+    public function testLinkToTheTopDoesNotKeepTheHeading(): void
+    {
+        $html = PageSite::body("{#intro}\n= Title\n\n[Top](#) [Go](#Step-2)\n\n== Step\n\nA\n\n== Step");
+
+        $this->assertStringNotContainsString('<section id="intro">', $html);
+    }
+
     public function testNumbersThatStayDoNotKeepTheHeading(): void
     {
         $html = PageSite::body("= Step\n\n[Go](#Steps-2)\n\n== Steps\n\nA\n\n{#own}\n== Own\n\n== Steps");
