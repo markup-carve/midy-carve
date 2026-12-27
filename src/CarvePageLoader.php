@@ -9,7 +9,10 @@ use Crell\Serde\SerdeCommon;
 use DateTimeInterface;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
@@ -164,7 +167,7 @@ class CarvePageLoader
      */
     private function regionSummary(string $source): ?string
     {
-        if (!str_contains($source, '#region summary')) {
+        if (!str_contains($source, '#region')) {
             return null;
         }
         $range = Carve::includeRegion($source, 'summary');
@@ -172,9 +175,27 @@ class CarvePageLoader
             return null;
         }
         $blocks = Carve::parse($range->text, $this->parseOptions)->children;
-        $text = implode(' ', array_map(static fn (BlockContent $block): string => $block instanceof Node ? Carve::plainText($block) : '', $blocks));
+        $text = implode(' ', array_map(fn (BlockContent $block): string => $block instanceof Node ? $this->blockText($block) : '', $blocks));
+        $text = trim((string)preg_replace('/\s+/u', ' ', $text));
 
-        return trim((string)preg_replace('/\s+/u', ' ', $text)) ?: null;
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * The text of a block, with a space between list items, table cells and other blocks inside it.
+     */
+    private function blockText(Node $node): string
+    {
+        if ($node instanceof CodeBlock) {
+            return $node->value;
+        }
+
+        $blocks = array_filter(
+            new NodeWalker($node)->children($node),
+            static fn (Node $child): bool => !$child instanceof InlineContent && !$child instanceof Caption,
+        );
+
+        return $blocks === [] ? $this->visibleText->of($node) : implode(' ', array_map($this->blockText(...), $blocks));
     }
 
     private function metadata(Frontmatter $frontmatter): ?CarvePage
