@@ -39,16 +39,10 @@ final class PageLinks
 
     /**
      * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
-     * @param bool $unresolved Whether references may have no target yet, because the title contains a snippet.
      */
-    public function __construct(array $blocks, bool $unresolved)
+    public function __construct(array $blocks)
     {
-        $this->collect($blocks, $unresolved);
-    }
-
-    public function any(): bool
-    {
-        return $this->links !== [];
+        $this->collect($blocks, false);
     }
 
     public function refersTo(string $id): bool
@@ -82,7 +76,7 @@ final class PageLinks
         if ($value instanceof Link || $value instanceof Xref) {
             $this->add($value, $unresolved);
         } elseif ($value instanceof Heading && $value->attrs?->id !== null) {
-            $this->authored[$this->normalized($value->attrs->id)] = true;
+            $this->authored[$value->attrs->id] = true;
         } elseif ($value instanceof SnippetDefinition) {
             $unresolved = true;
         }

@@ -25,6 +25,7 @@ class TitleHeadingTest extends TestCase
             'number moved by a numbered heading' => ["= One\n\n[Go](#One-2-2)\n\n== One\n\n== One 2", ['<section id="One-2-2">']],
             'number moved by an explicit id' => ["{#intro}\n= One\n\n[Go](#intro-2)\n\n== intro", ['<section id="intro-2">']],
             'numbered reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: </#Step-2>', ['<a href="#Step-2">Step</a>']],
+            'authored number in another form' => ["= Café\n\n[Go](#Café-2)\n\n== Café\n\n{id=\"Cafe\u{301}-2\"}\n== Next", ['<section id="Café-2">']],
             'number moved by a snippet' => ['= Step' . "\n\n[Go](#Step-3)\n\n== " . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: Step', ['<section id="Step-3">']],
         ];
     }
@@ -57,7 +58,7 @@ class TitleHeadingTest extends TestCase
             'reference to a title with a snippet' => ['= Step {{ $n }}' . "\n\n</#Step-2>\n\n" . '{$n}: 2', '<a href="#Step-2">Step 2</a>'],
             'decomposed id' => ["{id=\"Cafe\u{301}\"}\n= One\n\n" . '{{ $foo }}' . "\n\n" . '{$foo}: ' . "</#Cafe\u{301}>", '">One</a>'],
             'number after an id inside the heading' => ["= One [part]{#in}\n\n[Go](#in-2)\n\n== in", '<section id="in-2">'],
-            'title with a snippet' => ['= Step {{ $n }}' . "\n\n[Go](#Step-2)\n\n== Step\n\n" . '{$n}: 2', '<section id="Step-2">' . "\n  <h1>"],
+            'title with a snippet' => ['= Step {{ $n }}' . "\n\nBody\n\n" . '{$n}: 2', '<h1>Step 2</h1>'],
             'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],
             'footnote' => ["= One[^x]\n\nBody.\n\n[^x]: Important.", '<p>Important.'],
             'inline footnote' => ["= One^[Important.]\n\nBody.", '<p>Important.'],
@@ -77,8 +78,6 @@ class TitleHeadingTest extends TestCase
     {
         return [
             'top, numbered and outside' => ["{#intro}\n= Step\n\n[Top](#) [Go](#Other-2) and [out](https://example.com/#intro)\n\n== Other\n\n== Other"],
-            'title with a snippet' => ['= Step {{ $n }}' . "\n\n[Top](#)\n\n" . '{$n}: 2'],
-            'fixed id of a title with a snippet' => ["{#intro}\n" . '= Step {{ $n }}' . "\n\n</#Other-2>\n\n" . '== Other {{ $n }}' . "\n\n" . '{$n}: 2'],
             'reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Other\n\n" . '{$foo}: </#Other>'],
             'authored number' => ["= Step [Part]{#part-1}\n\n[Go](#part-2)\n\n{#part-2}\n== Next"],
         ];

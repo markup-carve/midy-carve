@@ -117,13 +117,11 @@ class CarvePageLoader
     private function withoutHeading(int $index, Heading $heading, Document $tree, string $source): array
     {
         $inner = [];
-        $snippet = false;
         foreach (new NodeWalker($heading)->all() as $node) {
-            // The text of a cross-reference is known only when rendering, so the title lacks it.
-            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof Xref) {
+            // The text of a cross-reference or snippet is known only when rendering, so the title lacks it.
+            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof Xref || $node instanceof SnippetUse) {
                 return $tree->children;
             }
-            $snippet = $snippet || $node instanceof SnippetUse;
             if ($node !== $heading && $node instanceof Attributed && $node->attributes()?->id !== null) {
                 $inner[] = $node->attributes()->id;
             }
@@ -138,12 +136,10 @@ class CarvePageLoader
             return $rest;
         }
 
-        $links = new PageLinks($rest, $snippet);
+        $links = new PageLinks($rest);
         $id = $heading->attrs->id ?? $heading->generatedId;
-        // A generated id of a heading with a snippet is known only when rendering.
-        $unknown = $snippet && $heading->attrs?->id === null;
         // Carve resolves references again when it renders, and it needs the heading for that.
-        if ($links->refersTo((string)$id) || ($unknown && $links->any()) || array_any($inner, $links->dependsOn(...))) {
+        if ($links->refersTo((string)$id) || array_any($inner, $links->dependsOn(...))) {
             return $tree->children;
         }
 
