@@ -25,6 +25,7 @@ class TitleHeadingTest extends TestCase
             'numbered id of a heading with other text' => ["= One!\n\n[Go](#One-2)\n\n> == One", '<section id="One">'],
             'title that is numbered itself' => ["= One\n\n{#One}\nText\n\n[Go](#One-3)\n\n== One", '<section id="One-3">'],
             'number moved by a numbered heading' => ["= One\n\n[Go](#One-2-2)\n\n== One\n\n== One 2", '<section id="One-2-2">'],
+            'number moved by an explicit id' => ["{#intro}\n= One\n\n[Go](#intro-2)\n\n== intro", '<section id="intro-2">'],
             'link in a title' => ["= One\n\n::: note \"[Go](#One)\"\nBody\n:::", '<section id="One">'],
             'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],
             'link in a caption' => ["= One\n\n![Alt](a.png)\n^ See [Go](#One)", '<section id="One">'],
@@ -46,6 +47,14 @@ class TitleHeadingTest extends TestCase
         $this->assertStringContainsString('<title>Step</title>', $html);
         $this->assertStringNotContainsString('<section id="Step">', $html);
         $this->assertStringContainsString('<section id="Step-2">', $html);
+    }
+
+    public function testNumbersThatStayDoNotKeepTheHeading(): void
+    {
+        $html = PageSite::body("= Step\n\n[Go](#Steps-2)\n\n== Steps\n\nA\n\n{#own}\n== Own\n\n== Steps");
+
+        $this->assertStringNotContainsString('<section id="Step">', $html);
+        $this->assertStringContainsString('<section id="Steps-2">', $html);
     }
 
     public function testCommentsMayPrecedeTheTitle(): void

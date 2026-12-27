@@ -26,7 +26,6 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
@@ -51,7 +50,7 @@ class CarvePageLoader
     public function __construct(
         private readonly Serde $serde = new SerdeCommon(),
         private readonly bool $keepTitleHeading = false,
-        ?Options $renderOptions = null,
+        private readonly ?Options $renderOptions = null,
     ) {
         // Carve::parse() rejects options that only the renderer reads.
         $this->parseOptions = $renderOptions === null ? null : new Options(
@@ -134,19 +133,37 @@ class CarvePageLoader
 
         $links = $headings = [];
         $this->collect($tree->children, $links, $headings);
-        // The number of a later heading with a similar id may change when the title goes.
-        $mode = $this->parseOptions->headingIds ?? HeadingIds::KeepCase;
-        $titleId = (string)Carve::headingId(Carve::plainText($heading), $mode);
-        foreach ($links === [] ? [] : $headings as $other) {
-            $ownId = (string)Carve::headingId(Carve::plainText($other), $mode);
-            if ($other->generatedId !== $ownId && str_starts_with($ownId, $titleId)) {
-                $targets['#' . $other->generatedId] = true;
-            }
-        }
-
         unset($targets['#']);
 
-        return array_intersect_key($links, $targets) !== [];
+        return array_intersect_key($links, $targets) !== [] || $this->renumbers($heading, $tree, $links, $headings);
+    }
+
+    /**
+     * Whether a link leads to a numbered heading that has another number once the title heading is gone.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Heading $title
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, true> $links
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
+     */
+    private function renumbers(Heading $title, Document $tree, array $links, array $headings): bool
+    {
+        $ids = [];
+        foreach ($headings as $heading) {
+            if ($heading !== $title) {
+                $ids[] = $heading->generatedId;
+            }
+        }
+        $linked = array_filter($ids, static fn (?string $id): bool => preg_match('/-\d+$/D', (string)$id) === 1 && isset($links["#$id"]));
+        if ($linked === []) {
+            return false;
+        }
+
+        $rest = array_values(array_filter($tree->children, static fn (BlockContent $block): bool => $block !== $title));
+        $ignored = $headings = [];
+        $this->collect(Carve::renderView($tree->withChildren($rest), $this->renderOptions)->tree()->children, $ignored, $headings);
+
+        return $linked !== array_intersect_key(array_map(static fn (Heading $heading): ?string => $heading->generatedId, $headings), $linked);
     }
 
     /**
