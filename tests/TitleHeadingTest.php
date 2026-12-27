@@ -67,12 +67,26 @@ class TitleHeadingTest extends TestCase
         $this->assertStringContainsString($expected, PageSite::body($source));
     }
 
-    public function testUnlinkedHeadingLeavesNothingBehind(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unrelatedLinks(): array
     {
-        $html = PageSite::body("{#intro}\n= Step\n\n[Top](#) [Go](#Other-2) and [out](https://example.com/#intro)\n\n== Other\n\n== Other");
+        return [
+            'top, numbered and outside' => ["{#intro}\n= Step\n\n[Top](#) [Go](#Other-2) and [out](https://example.com/#intro)\n\n== Other\n\n== Other"],
+            'title with a snippet' => ['= Step {{ $n }}' . "\n\n[Top](#)\n\n" . '{$n}: 2'],
+            'reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Other\n\n" . '{$foo}: </#Other>'],
+            'authored number' => ["= Step [Part]{#part-1}\n\n[Go](#part-2)\n\n{#part-2}\n== Next"],
+        ];
+    }
 
-        $this->assertStringContainsString('<title>Step</title>', $html);
-        $this->assertStringNotContainsString('id="intro"', $html);
+    #[DataProvider('unrelatedLinks')]
+    public function testUnlinkedHeadingLeavesNothingBehind(string $source): void
+    {
+        $html = PageSite::body($source);
+
+        $this->assertStringContainsString('<title>Step', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="(Step|intro|part-1)/', $html);
     }
 
     public function testCommentsMayPrecedeTheTitle(): void

@@ -20,14 +20,10 @@ use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
-use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
@@ -142,67 +138,15 @@ class CarvePageLoader
             return $rest;
         }
 
-        $links = $references = [];
-        foreach ($rest as $block) {
-            $this->collect($block, $links, $references, $snippet || $block instanceof SnippetDefinition);
-        }
+        $links = new PageLinks($rest);
         $id = $heading->attrs->id ?? $heading->generatedId;
-        // Carve resolves references again when it renders, and it needs the heading for that.
-        if (isset($references["#$id"]) || isset($references[''])) {
-            return $tree->children;
-        }
-        // The id of a heading with a snippet is known only when rendering.
-        if ($snippet && $links !== []) {
-            return $tree->children;
-        }
-        if (array_any($inner, fn (string $id): bool => $this->dependsOn($id, $links))) {
+        // Carve resolves references again when it renders, and it needs the heading for that. The id of a heading
+        // with a snippet is known only when rendering.
+        if ($links->refersTo((string)$id) || ($snippet && $links->any()) || array_any($inner, $links->dependsOn(...))) {
             return $tree->children;
         }
 
-        return $id !== null && $this->dependsOn($id, $links) ? [new Div([], attrs: new Attributes($id)), ...$rest] : $rest;
-    }
-
-    /**
-     * Whether a link leads to the id, or to a numbered id that can change once this one is free.
-     *
-     * @param string $id
-     * @param array<string, true> $links
-     */
-    private function dependsOn(string $id, array $links): bool
-    {
-        if (isset($links["#$id"])) {
-            return true;
-        }
-        $base = preg_replace('/(-\d+)+$/D', '', $id);
-
-        return preg_grep('/^#' . preg_quote((string)$base, '/') . '(-\d+)+$/Di', array_keys($links)) !== [];
-    }
-
-    /**
-     * Collects the targets of links inside the page. A reference that involves a snippet can have no target yet and counts as `''`.
-     * Reads every property, because links also sit in titles, captions and cells; NodeWalker is several times slower.
-     *
-     * @param object|array<mixed> $value
-     * @param array<string, true> $links
-     * @param array<string, true> $references
-     * @param bool $snippet
-     */
-    private function collect(object|array $value, array &$links, array &$references, bool $snippet): void
-    {
-        if ($value instanceof Link || $value instanceof Xref) {
-            $target = rawurldecode((string)$value->href);
-            if (str_starts_with($target, '#')) {
-                $links[$target] = true;
-            }
-            if ($value->key !== null && ($target !== '' || $snippet)) {
-                $references[$target] = true;
-            }
-        }
-        foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
-            if (is_array($part) || (is_object($part) && !$part instanceof Text && !$part instanceof Position && !$part instanceof Attributes)) {
-                $this->collect($part, $links, $references, $snippet);
-            }
-        }
+        return $id !== null && $links->dependsOn($id) ? [new Div([], attrs: new Attributes($id)), ...$rest] : $rest;
     }
 
     /**
