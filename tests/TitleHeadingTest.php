@@ -27,6 +27,7 @@ class TitleHeadingTest extends TestCase
             'number moved by a numbered heading' => ["= One\n\n[Go](#One-2-2)\n\n== One\n\n== One 2", '<section id="One-2-2">'],
             'number moved by an explicit id' => ["{#intro}\n= One\n\n[Go](#intro-2)\n\n== intro", '<section id="intro-2">'],
             'number moved by a snippet' => ['= Step' . "\n\n[Go](#Step-2)\n\n== " . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: Step', '<section id="Step">' . "\n  <h1>"],
+            'title with a snippet' => ['= Step {{ $n }}' . "\n\n[Go](#Step-2)\n\n== Step\n\n" . '{$n}: 2', '<section id="Step-2">' . "\n  <h1>"],
             'link in a title' => ["= One\n\n::: note \"[Go](#One)\"\nBody\n:::", '<section id="One">'],
             'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],
             'link in a caption' => ["= One\n\n![Alt](a.png)\n^ See [Go](#One)", '<section id="One">'],

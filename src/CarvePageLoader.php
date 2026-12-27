@@ -135,11 +135,18 @@ class CarvePageLoader
         $this->collect($tree->children, $links, $headings);
         unset($targets['#']);
 
-        return array_intersect_key($links, $targets) !== [] || $this->renumbers($heading, $tree, $links);
+        if (array_intersect_key($links, $targets) !== []) {
+            return true;
+        }
+
+        // Rendering is expensive, and only a numbered heading or a snippet in a heading can make a difference.
+        $numbered = array_filter($headings, static fn (Heading $other): bool => preg_match('/-\d+$/D', (string)$other->generatedId) === 1 && isset($links["#$other->generatedId"]));
+
+        return ($numbered !== [] || ($links !== [] && str_contains($source, '{{'))) && $this->renumbers($heading, $tree, $links);
     }
 
     /**
-     * Whether a link leads to a numbered heading that has another number once the title heading is gone.
+     * Whether a link leads to the title or to a later heading whose id changes once the title heading is gone.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Heading $title
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
@@ -147,16 +154,11 @@ class CarvePageLoader
      */
     private function renumbers(Heading $title, Document $tree, array $links): bool
     {
-        $numbered = preg_grep('/-\d+$/D', array_keys($links)) ?: [];
-        if ($numbered === []) {
-            return false;
-        }
-
         $rest = array_values(array_filter($tree->children, static fn (BlockContent $block): bool => $block !== $title));
         $after = $this->renderedIds($tree->withChildren($rest));
-        // The title is the first heading.
-        foreach (array_slice($this->renderedIds($tree), 1) as $index => $id) {
-            if ($id !== ($after[$index] ?? null) && in_array("#$id", $numbered, true)) {
+        foreach ($this->renderedIds($tree) as $index => $id) {
+            // The title is the first heading.
+            if (isset($links["#$id"]) && ($index === 0 || $id !== ($after[$index - 1] ?? null))) {
                 return true;
             }
         }
