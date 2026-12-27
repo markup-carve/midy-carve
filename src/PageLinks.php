@@ -53,7 +53,7 @@ final class PageLinks
 
     public function refersTo(string $id): bool
     {
-        return isset($this->references[$id]) || isset($this->references['']);
+        return isset($this->references[$this->normalized($id)]) || isset($this->references['']);
     }
 
     /**
@@ -61,6 +61,7 @@ final class PageLinks
      */
     public function dependsOn(string $id): bool
     {
+        $id = $this->normalized($id);
         if (isset($this->links[$id])) {
             return true;
         }
@@ -81,7 +82,7 @@ final class PageLinks
         if ($value instanceof Link || $value instanceof Xref) {
             $this->add($value, $unresolved);
         } elseif ($value instanceof Heading && $value->attrs?->id !== null) {
-            $this->authored[$value->attrs->id] = true;
+            $this->authored[$this->normalized($value->attrs->id)] = true;
         } elseif ($value instanceof SnippetDefinition) {
             $unresolved = true;
         }
@@ -99,15 +100,24 @@ final class PageLinks
             $href = rawurldecode($link->href);
             $target = strlen($href) > 1 && $href[0] === '#' ? substr($href, 1) : null;
         } elseif ($unresolved && $link->key !== null) {
-            $target = $link instanceof Xref ? (string)Normalizer::normalize($link->key) : '';
+            $target = $link instanceof Xref ? $link->key : '';
         }
         if ($target === null) {
             return;
         }
 
+        $target = $this->normalized($target);
         $this->links[$target] = true;
         if ($link->key !== null) {
             $this->references[$target] = true;
         }
+    }
+
+    /**
+     * Carve compares ids in this form.
+     */
+    private function normalized(string $id): string
+    {
+        return (string)Normalizer::normalize($id);
     }
 }

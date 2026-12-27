@@ -140,9 +140,10 @@ class CarvePageLoader
 
         $links = new PageLinks($rest, $snippet);
         $id = $heading->attrs->id ?? $heading->generatedId;
-        // Carve resolves references again when it renders, and it needs the heading for that. The id of a heading
-        // with a snippet is known only when rendering.
-        if ($links->refersTo((string)$id) || ($snippet && $links->any()) || array_any($inner, $links->dependsOn(...))) {
+        // A generated id of a heading with a snippet is known only when rendering.
+        $unknown = $snippet && $heading->attrs?->id === null;
+        // Carve resolves references again when it renders, and it needs the heading for that.
+        if ($links->refersTo((string)$id) || ($unknown && $links->any()) || array_any($inner, $links->dependsOn(...))) {
             return $tree->children;
         }
 
