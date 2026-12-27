@@ -16,11 +16,6 @@ class TitleHeadingTest extends TestCase
     public static function linkedHeadings(): array
     {
         return [
-            'reference link' => ["= One\n\n[Go][One] [One][]", ['<div id="One">', '<a href="#One">Go</a> <a href="#One">One</a>']],
-            'cross-reference' => ["= One /big/\n\n</#One-big>", ['<div id="One-big">', '<a href="#One-big">One big</a>']],
-            'reference with a later twin' => ["= One\n\n[Go][One] </#One>\n\n== One", ['<a href="#One">Go</a> <a href="#One">One</a>', '<section id="One-2">']],
-            'authored definition' => ["= One\n\n[Go][y]\n\n{.c}\n[y]: #One", ['<a href="#One" class="c">Go</a>']],
-            'reference in a title and a note' => ["= One\n\n::: note \"</#One>\"\nBody[^x]\n:::\n\n[^x]: [Go][One]", ['<a href="#One">One</a>', '<a href="#One">Go</a>']],
             'generated id' => ["= Über uns\n\n- [Go](#%C3%9Cber-uns)", ['<div id="Über-uns">']],
             'explicit id' => ["{#intro}\n= One\n\n[Go](#intro)", ['<div id="intro">']],
             'link in a caption' => ["= One\n\n![Alt](a.png)\n^ See [Go](#One)", ['<div id="One">']],
@@ -55,6 +50,10 @@ class TitleHeadingTest extends TestCase
     {
         return [
             'linked id inside the heading' => ["= One [part]{#in}\n\n[Go](#in)", '<span id="in">part</span>'],
+            'reference link' => ["= One\n\n[Go][One]", '<a href="#One">Go</a>'],
+            'cross-reference' => ["= One\n\n</#One>", '<a href="#One">One</a>'],
+            'reference in a snippet' => ["= One\n\n[Go](#One) " . '{{ $foo }}' . "\n\n" . '{$foo}: </#One>', '<a href="#One">Go</a> <a href="#One">One</a>'],
+            'number after an id inside the heading' => ["= One [part]{#in}\n\n[Go](#in-2)\n\n== in", '<section id="in-2">'],
             'title with a snippet' => ['= Step {{ $n }}' . "\n\n[Go](#Step-2)\n\n== Step\n\n" . '{$n}: 2', '<section id="Step-2">' . "\n  <h1>"],
             'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],
             'footnote' => ["= One[^x]\n\nBody.\n\n[^x]: Important.", '<p>Important.'],
@@ -70,7 +69,7 @@ class TitleHeadingTest extends TestCase
 
     public function testUnlinkedHeadingLeavesNothingBehind(): void
     {
-        $html = PageSite::body("{#intro}\n= Step\n\n[Top](#) [Go](#Other) and [out](https://example.com/#intro)\n\n== Other");
+        $html = PageSite::body("{#intro}\n= Step\n\n[Top](#) [Go](#Other-2) and [out](https://example.com/#intro)\n\n== Other\n\n== Other");
 
         $this->assertStringContainsString('<title>Step</title>', $html);
         $this->assertStringNotContainsString('id="intro"', $html);

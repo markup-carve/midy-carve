@@ -57,7 +57,7 @@ The rest of the post.
 Metadata:
 
 - **Frontmatter** is read from Carve's parsed tree. A block without a format name, `---yaml` and `---json` are read. Install `php-collective/toml` to read `---toml` blocks, including TOML 1.0 dates. Without it, TOML metadata is skipped. Other formats are also skipped. The keys are MiDy's: `title`, `summary`, `tags`, `slug`, `hidden`, `routable`, `publishDate`, `lastModifiedDate`, plus any other key, which lands in `other`.
-- **Title**: without a `title` key, a level-1 heading that opens the document is the title, and it is removed from the body, because the layout writes the title. Comments may precede it. Links to it keep working: an empty block with its id takes its place. The heading stays in the body when it holds a footnote, a cross-reference or a linked id, because removing it would lose that part. A level-1 heading later in the page is a heading.
+- **Title**: without a `title` key, a level-1 heading that opens the document is the title, and it is removed from the body, because the layout writes the title. Comments may precede it. A link to its id, such as `[top](#My-title)`, keeps working: an empty block with that id takes its place. The heading stays in the body when the page uses a reference to it (`[text][My title]`, `</#My-title>`), or when it holds a footnote, a cross-reference or a linked id. A level-1 heading later in the page is a heading.
 - **Summary**: the `summary` key, else the `excerpt` key (the name carve-press and wp-carve use), else the plain text of a `summary` region. The region markers render nothing, so the text stays on the page.
 
 Quote dates in YAML. MiDy reads an unquoted `2026-12-01 10:00:00` as a number and rejects it.
