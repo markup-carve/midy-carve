@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Options;
 
 /**
- * The text a reader sees on the rendered page. `Carve::plainText()` omits symbols and knows no render options.
+ * The text a reader sees on the rendered page, or, without symbols, the text Carve gives a cross-reference. `Carve::plainText()` omits symbols and knows no render options.
  *
  * @internal
  */
@@ -22,14 +22,14 @@ final readonly class VisibleText
 {
     private Options $options;
 
-    public function __construct(?Options $options = null)
+    public function __construct(?Options $options = null, private bool $symbols = true)
     {
         $this->options = $options ?? Options::defaults();
     }
 
     public function of(Node $node): string
     {
-        if ($node instanceof Symbol) {
+        if ($this->symbols && $node instanceof Symbol) {
             $text = html_entity_decode(strip_tags($this->options->symbols[$node->name] ?? ''), ENT_QUOTES | ENT_HTML5);
 
             return $text === '' ? ":$node->name:" : $text;

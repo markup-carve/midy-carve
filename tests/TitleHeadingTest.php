@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\MiDy\Test;
 
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -53,8 +55,7 @@ class TitleHeadingTest extends TestCase
     {
         return [
             'linked id inside the heading' => ["= One [part]{#in}\n\n[Go](#in)", '<span id="in">part</span>'],
-            'reference link' => ["= One\n\n[Go][One]", '<a href="#One">Go</a>'],
-            'cross-reference' => ["= One\n\n</#One>", '<a href="#One">One</a>'],
+            'cross-reference in a heading' => ["= One\n\n== </#One>\n\n[Go](#s)", '<section id="s">'],
             'reference in a snippet' => ["= One\n\n[Go](#One) " . '{{ $foo }}' . "\n\n" . '{$foo}: </#One>', '<a href="#One">Go</a> <a href="#One">One</a>'],
             'reference to a title with a snippet' => ['= Step {{ $n }}' . "\n\n</#Step-2>\n\n" . '{$n}: 2', '<a href="#Step-2">Step 2</a>'],
             'decomposed id' => ["{id=\"Cafe\u{301}\"}\n= One\n\n" . '{{ $foo }}' . "\n\n" . '{$foo}: ' . "</#Cafe\u{301}>", '">One</a>'],
@@ -70,6 +71,45 @@ class TitleHeadingTest extends TestCase
     public function testHeadingStaysWhenItsContentWouldBeLost(string $source, string $expected): void
     {
         $this->assertStringContainsString($expected, PageSite::body($source));
+    }
+
+    /**
+     * @return array<string, array{string, string, \MarkupCarve\Carve\Options|null}>
+     */
+    public static function references(): array
+    {
+        return [
+            'reference link' => ["= One\n\n[Go][One]", '<p><a href="#One">Go</a></p>', null],
+            'cross-reference' => ["= One\n\n</#One>", '<p><a href="#One">One</a></p>', null],
+            'explicit id in another form' => ["{id=\"Café\"}\n= One\n\n</#Cafe\u{301}>", '<p><a href="#Café">One</a></p>', null],
+            'later heading with the same text' => ["= One\n\n[Go][One] </#One-2>\n\n== One", '<p><a href="#One">Go</a> <a href="#One-2">One</a></p>', null],
+            'other references' => ["= One\n\n</#One> </#Two> [Go][Two]\n\n== Two", '<p><a href="#One">One</a> <a href="#Two">Two</a> <a href="#Two">Go</a></p>', null],
+            'reference link in a heading' => ["= One\n\n== [Go][One]", '<h2><a href="#One">Go</a></h2>', null],
+            'definition with a tooltip' => ["= One\n\n[Go][top]\n\n[top]: #One \"Up\"", '<a href="#One" title="Up">Go</a>', null],
+            'caption' => ["= One\n\n![Alt](a.png)\n^ See </#One>", '<figcaption>See <a href="#One">One</a></figcaption>', null],
+            'list, table and footnote' => ["= One\n\n- </#One>\n\n|= A |\n| </#One> |\n\nx[^n]\n\n[^n]: </#One>", '<td><a href="#One">One</a></td>', null],
+            'title of an extension' => ["= One\n\n::: details \"See </#One>\"\nBody\n:::", '<summary>See <a href="#One">One</a></summary>', new Options(extensions: [Name::Details])],
+            'typography and markup' => ["{#a}\n= A -- *\"B\"* :x:\n\n</#a>", '<a href="#a">A – “B” </a>', null],
+            'typography off' => ["{#a}\n= A -- \"B\"\n\n</#a>", '<a href="#a">A -- "B"</a>', new Options(smartTypography: false)],
+        ];
+    }
+
+    #[DataProvider('references')]
+    public function testReferencesWorkWithoutTheHeading(string $source, string $expected, ?Options $options): void
+    {
+        $html = PageSite::body($source, $options);
+
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertStringContainsString('<main><div id="', $html);
+        $this->assertStringContainsString($expected, $html);
+        $this->assertStringContainsString($expected, Carve::render($source, $options));
+    }
+
+    public function testHeadingStaysForAnExtensionThatHandlesReferences(): void
+    {
+        $html = PageSite::body("= One\n\n[Go][One]", new Options(extensions: [Name::HeadingReference]));
+
+        $this->assertStringContainsString('<a href="#One" class="heading-ref">Go</a>', $html);
     }
 
     /**
