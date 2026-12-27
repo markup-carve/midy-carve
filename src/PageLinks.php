@@ -102,9 +102,11 @@ final class PageLinks
             return;
         }
 
-        $this->links[$target] = $this->normalized($target);
+        $id = $this->normalized($target);
+        // Such a reference takes the first id in any form, so an authored id in another form does not settle it.
+        $this->links[$link->href === null ? $id : $target] = $id;
         if ($link->key !== null) {
-            $this->references[$this->links[$target]] = true;
+            $this->references[$id] = true;
         }
     }
 
