@@ -54,7 +54,7 @@ class CarveLatteHandler implements PageHandler
     public function handle(ServerRequestInterface $request, Page $page, string $ext): ?RouteResult
     {
         $variant = $page->variant($ext);
-        if ($variant === null) {
+        if ($variant === null || isset($variant->other[CarveFileParser::INVALID])) {
             return null;
         }
 

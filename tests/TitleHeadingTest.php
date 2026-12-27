@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\MiDy\Test;
+
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+class TitleHeadingTest extends TestCase
+{
+    /**
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function linkedHeadings(): array
+    {
+        return [
+            'generated id' => ["= Über uns\n\n- [Go](#%C3%9Cber-uns)", ['<div id="Über-uns">']],
+            'explicit id' => ["{#intro}\n= One\n\n[Go](#intro)", ['<div id="intro">']],
+            'link in a caption' => ["= One\n\n![Alt](a.png)\n^ See [Go](#One)", ['<div id="One">']],
+            'numbered id of a later heading' => ["= One\n\n[Go](#One-2)\n\n== One", ['<section id="One-2">']],
+            'numbered id of a heading with other text' => ["= One!\n\n[Go](#One-2)\n\n> == One", ['id="One-2"']],
+            'title that is numbered itself' => ["= One\n\n{#One}\nText\n\n[Go](#One-3)\n\n== One", ['<section id="One-3">']],
+            'number moved by a numbered heading' => ["= One\n\n[Go](#One-2-2)\n\n== One\n\n== One 2", ['<section id="One-2-2">']],
+            'number moved by an explicit id' => ["{#intro}\n= One\n\n[Go](#intro-2)\n\n== intro", ['<section id="intro-2">']],
+            'numbered reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: </#Step-2>', ['<a href="#Step-2">Step</a>']],
+            'authored number in another form' => ["= Café\n\n[Go](#Café-2)\n\n== Café\n\n{id=\"Cafe\u{301}-2\"}\n== Next", ['<section id="Café-2">']],
+            'number moved by a snippet' => ['= Step' . "\n\n[Go](#Step-3)\n\n== " . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: Step', ['<section id="Step-3">']],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param list<string> $expected
+     */
+    #[DataProvider('linkedHeadings')]
+    public function testLinksWorkWithoutTheHeading(string $source, array $expected): void
+    {
+        $html = PageSite::body($source);
+
+        $this->assertStringNotContainsString('<h1>One', substr($html, (int)strpos($html, '<main>')));
+        foreach ($expected as $part) {
+            $this->assertStringContainsString($part, $html);
+        }
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function neededHeadings(): array
+    {
+        return [
+            'linked id inside the heading' => ["= One [part]{#in}\n\n[Go](#in)", '<span id="in">part</span>'],
+            'reference link' => ["= One\n\n[Go][One]", '<a href="#One">Go</a>'],
+            'cross-reference' => ["= One\n\n</#One>", '<a href="#One">One</a>'],
+            'reference in a snippet' => ["= One\n\n[Go](#One) " . '{{ $foo }}' . "\n\n" . '{$foo}: </#One>', '<a href="#One">Go</a> <a href="#One">One</a>'],
+            'reference to a title with a snippet' => ['= Step {{ $n }}' . "\n\n</#Step-2>\n\n" . '{$n}: 2', '<a href="#Step-2">Step 2</a>'],
+            'decomposed id' => ["{id=\"Cafe\u{301}\"}\n= One\n\n" . '{{ $foo }}' . "\n\n" . '{$foo}: ' . "</#Cafe\u{301}>", '">One</a>'],
+            'number after an id inside the heading' => ["= One [part]{#in}\n\n[Go](#in-2)\n\n== in", '<section id="in-2">'],
+            'title with a snippet' => ['= Step {{ $n }}' . "\n\nBody\n\n" . '{$n}: 2', '<h1>Step 2</h1>'],
+            'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],
+            'footnote' => ["= One[^x]\n\nBody.\n\n[^x]: Important.", '<p>Important.'],
+            'inline footnote' => ["= One^[Important.]\n\nBody.", '<p>Important.'],
+        ];
+    }
+
+    #[DataProvider('neededHeadings')]
+    public function testHeadingStaysWhenItsContentWouldBeLost(string $source, string $expected): void
+    {
+        $this->assertStringContainsString($expected, PageSite::body($source));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unrelatedLinks(): array
+    {
+        return [
+            'top, numbered and outside' => ["{#intro}\n= Step\n\n[Top](#) [Go](#Other-2) and [out](https://example.com/#intro)\n\n== Other\n\n== Other"],
+            'reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Other\n\n" . '{$foo}: </#Other>'],
+            'authored number in decomposed form' => ["= Step [Part]{id=\"cafe\u{301}-1\"}\n\n[Go](#cafe\u{301}-2)\n\n{id=\"cafe\u{301}-2\"}\n== Next"],
+            'authored number' => ["= Step [Part]{#part-1}\n\n[Go](#part-2)\n\n{#part-2}\n== Next"],
+        ];
+    }
+
+    #[DataProvider('unrelatedLinks')]
+    public function testUnlinkedHeadingLeavesNothingBehind(string $source): void
+    {
+        $html = PageSite::body($source);
+
+        $this->assertStringContainsString('<title>Step', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="(Step|intro|part-1|cafe\x{301}-1)/u', $html);
+    }
+
+    public function testCommentsMayPrecedeTheTitle(): void
+    {
+        $html = PageSite::body("%% intro\n\n%%%\nmore\n%%%\n= Heading\n\nBody");
+
+        $this->assertStringContainsString('<title>Heading</title>', $html);
+        $this->assertSame(1, substr_count($html, '<h1>'));
+        $this->assertStringContainsString("<main><p>Body</p>\n</main>", $html);
+    }
+
+    /**
+     * @return array<string, array{string, string, \MarkupCarve\Carve\Options|null}>
+     */
+    public static function titles(): array
+    {
+        return [
+            'typography on' => ['A -- *"B"*', 'A – “B”', null],
+            'typography off' => ['A -- *"B"*', 'A -- "B"', new Options(smartTypography: false)],
+            'symbol' => [':heart: a *:heart:*', '♥ a ♥', new Options(symbols: ['heart' => '♥'])],
+            'HTML symbol' => [':heart: a', '♥ a', new Options(symbols: ['heart' => '<b>&hearts;</b>'])],
+            'symbol without text' => [':heart: a', ':heart: a', new Options(symbols: ['heart' => '<img src="h.png">'])],
+            'unknown symbol' => [':heart: a', ':heart: a', null],
+            'image and code' => ['a ![alt](i.png) `c`', 'a alt c', null],
+            'footnote' => ['a^[:heart: note]', 'a', null],
+        ];
+    }
+
+    #[DataProvider('titles')]
+    public function testTitleReadsAsRendered(string $heading, string $title, ?Options $options): void
+    {
+        $this->assertStringContainsString("<title>$title</title>", PageSite::body("= $heading\n\nBody", $options));
+    }
+}
