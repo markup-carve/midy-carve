@@ -7,10 +7,18 @@ namespace MarkupCarve\MiDy;
 use Crell\Serde\Serde;
 use Crell\Serde\SerdeCommon;
 use DateTimeInterface;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
@@ -31,6 +39,8 @@ class CarvePageLoader
 
     private readonly ?Options $parseOptions;
 
+    private readonly VisibleText $visibleText;
+
     public function __construct(
         private readonly Serde $serde = new SerdeCommon(),
         private readonly bool $keepTitleHeading = false,
@@ -42,6 +52,7 @@ class CarvePageLoader
             headingIds: $renderOptions->headingIds,
             includes: $renderOptions->includes,
         );
+        $this->visibleText = new VisibleText($renderOptions);
     }
 
     /**
@@ -71,10 +82,13 @@ class CarvePageLoader
         }
 
         // Without a frontmatter title, a leading level-1 heading is the title, as MiDy does for Markdown.
-        if ($page->title === null && $children && $children[0] instanceof Heading && $children[0]->level === 1) {
-            $page->title = Carve::plainText($children[0]);
-            if (!$this->keepTitleHeading) {
-                array_shift($children);
+        $first = array_find_key($children, static fn (BlockContent $block): bool => !$block instanceof Comment);
+        $heading = $first === null ? null : $children[$first];
+        if ($page->title === null && $heading instanceof Heading && $heading->level === 1) {
+            $page->title = trim($this->visibleText->of($heading));
+            if (!$this->keepTitleHeading && !$this->bodyNeeds($heading, $children)) {
+                unset($children[$first]);
+                $children = array_values($children);
             }
         }
 
@@ -88,6 +102,61 @@ class CarvePageLoader
         }
 
         return new CarveDocument($page, $tree->withChildren($children));
+    }
+
+    /**
+     * Whether the page loses a footnote or the target of a link without its title heading.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Heading $heading
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     */
+    private function bodyNeeds(Heading $heading, array $blocks): bool
+    {
+        $targets = [];
+        foreach (new NodeWalker($heading)->all() as $node) {
+            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+                return true;
+            }
+            if ($node instanceof Attributed) {
+                $targets['#' . $node->attributes()?->id] = true;
+            }
+        }
+
+        // A later heading with the same text has a numbered id, which changes when the title goes.
+        $text = Carve::plainText($heading);
+        foreach ($blocks as $block) {
+            if ($block instanceof Heading && Carve::plainText($block) === $text) {
+                $targets['#' . $block->generatedId] = true;
+            }
+        }
+        unset($targets['#']);
+
+        return $this->linksTo($blocks, $targets);
+    }
+
+    /**
+     * NodeWalker visits every slot of every node, which costs a quarter of the parse on a large page.
+     *
+     * @param array<mixed> $nodes
+     * @param array<string, true> $targets
+     */
+    private function linksTo(array $nodes, array $targets): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Node || $node instanceof Text) {
+                continue;
+            }
+            if (($node instanceof Link || $node instanceof Xref) && isset($targets[rawurldecode($node->href ?? '')])) {
+                return true;
+            }
+            foreach ([$node->children ?? null, [$node->caption ?? null]] as $slot) {
+                if (is_array($slot) && $this->linksTo($slot, $targets)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

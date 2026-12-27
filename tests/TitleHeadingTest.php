@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\MiDy\Test;
+
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+class TitleHeadingTest extends TestCase
+{
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function neededHeadings(): array
+    {
+        return [
+            'reference link' => ["= One\n\n[Go][One]", '<a href="#One">Go</a>'],
+            'cross-reference' => ["= One\n\n</#One>", '<a href="#One">One</a>'],
+            'generated id' => ["= Über uns\n\n- [Go](#%C3%9Cber-uns)", '<section id="Über-uns">'],
+            'explicit id' => ["{#intro}\n= One\n\n[Go](#intro)", '<section id="intro">'],
+            'id inside the heading' => ["= One [part]{#in}\n\n[Go](#in)", '<span id="in">part</span>'],
+            'numbered id of a later heading' => ["= One\n\n[Go](#One-2)\n\n== One", '<section id="One-2">'],
+            'link in a caption' => ["= One\n\n![Alt](a.png)\n^ See [Go](#One)", '<section id="One">'],
+            'footnote' => ["= One[^x]\n\nBody.\n\n[^x]: Important.", '<p>Important.'],
+            'inline footnote' => ["= One^[Important.]\n\nBody.", '<p>Important.'],
+        ];
+    }
+
+    #[DataProvider('neededHeadings')]
+    public function testHeadingStaysWhenThePageNeedsIt(string $source, string $expected): void
+    {
+        $this->assertStringContainsString($expected, PageSite::body($source));
+    }
+
+    public function testUnneededHeadingIsRemoved(): void
+    {
+        $html = PageSite::body("= Step\n\n[Go](#Step-2) and [out](https://example.com/#Step)\n\n== Step 2");
+
+        $this->assertStringContainsString('<title>Step</title>', $html);
+        $this->assertStringNotContainsString('<section id="Step">', $html);
+        $this->assertStringContainsString('<section id="Step-2">', $html);
+    }
+
+    public function testCommentsMayPrecedeTheTitle(): void
+    {
+        $html = PageSite::body("%% intro\n\n%%%\nmore\n%%%\n= Heading\n\nBody");
+
+        $this->assertStringContainsString('<title>Heading</title>', $html);
+        $this->assertSame(1, substr_count($html, '<h1>'));
+        $this->assertStringContainsString("<main><p>Body</p>\n</main>", $html);
+    }
+
+    /**
+     * @return array<string, array{string, string, \MarkupCarve\Carve\Options|null}>
+     */
+    public static function titles(): array
+    {
+        return [
+            'typography on' => ['A -- *"B"*', 'A – “B”', null],
+            'typography off' => ['A -- *"B"*', 'A -- "B"', new Options(smartTypography: false)],
+            'symbol' => [':heart: a *:heart:*', '♥ a ♥', new Options(symbols: ['heart' => '♥'])],
+            'HTML symbol' => [':heart: a', '♥ a', new Options(symbols: ['heart' => '<b>&hearts;</b>'])],
+            'symbol without text' => [':heart: a', ':heart: a', new Options(symbols: ['heart' => '<img src="h.png">'])],
+            'unknown symbol' => [':heart: a', ':heart: a', null],
+            'image and code' => ['a ![alt](i.png) `c`', 'a alt c', null],
+            'footnote' => ['a^[:heart: note]', 'a', null],
+        ];
+    }
+
+    #[DataProvider('titles')]
+    public function testTitleReadsAsRendered(string $heading, string $title, ?Options $options): void
+    {
+        $this->assertStringContainsString("<title>$title</title>", PageSite::body("= $heading\n\nBody", $options));
+    }
+}
