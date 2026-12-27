@@ -24,6 +24,7 @@ class TitleHeadingTest extends TestCase
             'title that is numbered itself' => ["= One\n\n{#One}\nText\n\n[Go](#One-3)\n\n== One", ['<section id="One-3">']],
             'number moved by a numbered heading' => ["= One\n\n[Go](#One-2-2)\n\n== One\n\n== One 2", ['<section id="One-2-2">']],
             'number moved by an explicit id' => ["{#intro}\n= One\n\n[Go](#intro-2)\n\n== intro", ['<section id="intro-2">']],
+            'numbered reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: </#Step-2>', ['<a href="#Step-2">Step</a>']],
             'number moved by a snippet' => ['= Step' . "\n\n[Go](#Step-3)\n\n== " . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: Step', ['<section id="Step-3">']],
         ];
     }
@@ -53,6 +54,7 @@ class TitleHeadingTest extends TestCase
             'reference link' => ["= One\n\n[Go][One]", '<a href="#One">Go</a>'],
             'cross-reference' => ["= One\n\n</#One>", '<a href="#One">One</a>'],
             'reference in a snippet' => ["= One\n\n[Go](#One) " . '{{ $foo }}' . "\n\n" . '{$foo}: </#One>', '<a href="#One">Go</a> <a href="#One">One</a>'],
+            'reference to a title with a snippet' => ['= Step {{ $n }}' . "\n\n</#Step-2>\n\n" . '{$n}: 2', '<a href="#Step-2">Step 2</a>'],
             'number after an id inside the heading' => ["= One [part]{#in}\n\n[Go](#in-2)\n\n== in", '<section id="in-2">'],
             'title with a snippet' => ['= Step {{ $n }}' . "\n\n[Go](#Step-2)\n\n== Step\n\n" . '{$n}: 2', '<section id="Step-2">' . "\n  <h1>"],
             'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],

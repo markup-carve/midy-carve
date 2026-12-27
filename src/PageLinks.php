@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
+use Normalizer;
 
 /**
  * The links of a page to its own ids.
@@ -38,15 +39,16 @@ final class PageLinks
 
     /**
      * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param bool $unresolved Whether references may have no target yet, because the title contains a snippet.
      */
-    public function __construct(array $blocks)
+    public function __construct(array $blocks, bool $unresolved)
     {
-        $this->collect($blocks, false);
+        $this->collect($blocks, $unresolved);
     }
 
     public function any(): bool
     {
-        return $this->links !== [] || $this->references !== [];
+        return $this->links !== [];
     }
 
     public function refersTo(string $id): bool
@@ -72,35 +74,40 @@ final class PageLinks
      * Reads every property, because links also sit in titles, captions and cells; NodeWalker is several times slower.
      *
      * @param object|array<mixed> $value
-     * @param bool $snippet Whether the value is in a snippet, where references have no target yet.
+     * @param bool $unresolved References in a snippet have no target yet.
      */
-    private function collect(object|array $value, bool $snippet): void
+    private function collect(object|array $value, bool $unresolved): void
     {
         if ($value instanceof Link || $value instanceof Xref) {
-            $this->add($value, $snippet);
+            $this->add($value, $unresolved);
         } elseif ($value instanceof Heading && $value->attrs?->id !== null) {
             $this->authored[$value->attrs->id] = true;
         } elseif ($value instanceof SnippetDefinition) {
-            $snippet = true;
+            $unresolved = true;
         }
         foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
             if (is_array($part) || (is_object($part) && !$part instanceof Text && !$part instanceof Position && !$part instanceof Attributes)) {
-                $this->collect($part, $snippet);
+                $this->collect($part, $unresolved);
             }
         }
     }
 
-    private function add(Link|Xref $link, bool $snippet): void
+    private function add(Link|Xref $link, bool $unresolved): void
     {
-        $href = rawurldecode((string)$link->href);
-        if (strlen($href) > 1 && $href[0] === '#') {
-            $target = substr($href, 1);
-            $this->links[$target] = true;
-            if ($link->key !== null) {
-                $this->references[$target] = true;
-            }
-        } elseif ($href === '' && $snippet && $link->key !== null) {
-            $this->references[$link instanceof Xref ? $link->key : ''] = true;
+        $target = null;
+        if ($link->href !== null) {
+            $href = rawurldecode($link->href);
+            $target = strlen($href) > 1 && $href[0] === '#' ? substr($href, 1) : null;
+        } elseif ($unresolved && $link->key !== null) {
+            $target = $link instanceof Xref ? (string)Normalizer::normalize($link->key) : '';
+        }
+        if ($target === null) {
+            return;
+        }
+
+        $this->links[$target] = true;
+        if ($link->key !== null) {
+            $this->references[$target] = true;
         }
     }
 }
