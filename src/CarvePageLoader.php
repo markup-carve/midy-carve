@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
@@ -126,39 +127,47 @@ class CarvePageLoader
             }
         }
 
-        unset($targets['#']);
         // Without includes, a link into the page needs one of these in its source.
         if ($this->parseOptions?->includes === null && !str_contains($source, '#') && !str_contains($source, '][')) {
             return false;
         }
 
-        return $this->linksTo($tree->children, $targets);
+        $links = $headings = [];
+        $this->collect($tree->children, $links, $headings);
+        // The number of a later heading with a similar id may change when the title goes.
+        $mode = $this->parseOptions->headingIds ?? HeadingIds::KeepCase;
+        $titleId = (string)Carve::headingId(Carve::plainText($heading), $mode);
+        foreach ($links === [] ? [] : $headings as $other) {
+            $ownId = (string)Carve::headingId(Carve::plainText($other), $mode);
+            if ($other->generatedId !== $ownId && str_starts_with($ownId, $titleId)) {
+                $targets['#' . $other->generatedId] = true;
+            }
+        }
+
+        unset($targets['#']);
+
+        return array_intersect_key($links, $targets) !== [];
     }
 
     /**
      * Reads every property, because links also sit in titles, captions and cells; NodeWalker is several times slower.
      *
      * @param object|array<mixed> $value
-     * @param array<string, true> $targets
+     * @param array<string, true> $links
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
      */
-    private function linksTo(object|array $value, array $targets): bool
+    private function collect(object|array $value, array &$links, array &$headings): void
     {
-        if ($value instanceof Link || $value instanceof Xref) {
-            $href = rawurldecode($value->href ?? '');
-            // Later headings with the same id are numbered, and their numbers change when the title goes.
-            if (isset($targets[$href]) || isset($targets[(string)preg_replace('/-\d+$/D', '', $href)])) {
-                return true;
-            }
+        if ($value instanceof Heading) {
+            $headings[] = $value;
+        } elseif (($value instanceof Link || $value instanceof Xref) && str_starts_with($value->href ?? '', '#')) {
+            $links[rawurldecode((string)$value->href)] = true;
         }
         foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
             if (is_array($part) || (is_object($part) && !$part instanceof Text && !$part instanceof Position && !$part instanceof Attributes)) {
-                if ($this->linksTo($part, $targets)) {
-                    return true;
-                }
+                $this->collect($part, $links, $headings);
             }
         }
-
-        return false;
     }
 
     /**
