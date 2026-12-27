@@ -135,7 +135,7 @@ class CarvePageLoader
         $this->collect($tree->children, $links, $headings);
         unset($targets['#']);
 
-        return array_intersect_key($links, $targets) !== [] || $this->renumbers($heading, $tree, $links, $headings);
+        return array_intersect_key($links, $targets) !== [] || $this->renumbers($heading, $tree, $links);
     }
 
     /**
@@ -144,26 +144,35 @@ class CarvePageLoader
      * @param \MarkupCarve\Carve\Ast\Node\Heading $title
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<string, true> $links
-     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
      */
-    private function renumbers(Heading $title, Document $tree, array $links, array $headings): bool
+    private function renumbers(Heading $title, Document $tree, array $links): bool
     {
-        $ids = [];
-        foreach ($headings as $heading) {
-            if ($heading !== $title) {
-                $ids[] = $heading->generatedId;
-            }
-        }
-        $linked = array_filter($ids, static fn (?string $id): bool => preg_match('/-\d+$/D', (string)$id) === 1 && isset($links["#$id"]));
-        if ($linked === []) {
+        $numbered = preg_grep('/-\d+$/D', array_keys($links)) ?: [];
+        if ($numbered === []) {
             return false;
         }
 
         $rest = array_values(array_filter($tree->children, static fn (BlockContent $block): bool => $block !== $title));
-        $ignored = $headings = [];
-        $this->collect(Carve::renderView($tree->withChildren($rest), $this->renderOptions)->tree()->children, $ignored, $headings);
+        $after = $this->renderedIds($tree->withChildren($rest));
+        // The title is the first heading.
+        foreach (array_slice($this->renderedIds($tree), 1) as $index => $id) {
+            if ($id !== ($after[$index] ?? null) && in_array("#$id", $numbered, true)) {
+                return true;
+            }
+        }
 
-        return $linked !== array_intersect_key(array_map(static fn (Heading $heading): ?string => $heading->generatedId, $headings), $linked);
+        return false;
+    }
+
+    /**
+     * @return list<string|null>
+     */
+    private function renderedIds(Document $tree): array
+    {
+        $links = $headings = [];
+        $this->collect(Carve::renderView($tree, $this->renderOptions)->tree()->children, $links, $headings);
+
+        return array_map(static fn (Heading $heading): ?string => $heading->generatedId, $headings);
     }
 
     /**
