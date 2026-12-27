@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
 use Symfony\Component\Yaml\Yaml;
@@ -28,10 +29,19 @@ class CarvePageLoader
         'yml' => 'yaml',
     ];
 
+    private readonly ?Options $parseOptions;
+
     public function __construct(
         private readonly Serde $serde = new SerdeCommon(),
         private readonly bool $keepTitleHeading = false,
+        ?Options $renderOptions = null,
     ) {
+        // Carve::parse() rejects options that only the renderer reads.
+        $this->parseOptions = $renderOptions === null ? null : new Options(
+            extensions: $renderOptions->extensions,
+            headingIds: $renderOptions->headingIds,
+            includes: $renderOptions->includes,
+        );
     }
 
     /**
@@ -44,7 +54,7 @@ class CarvePageLoader
             return null;
         }
 
-        $tree = Carve::parse($source);
+        $tree = Carve::parse($source, $this->parseOptions);
         $children = $tree->children;
 
         $page = new CarvePage();
@@ -92,7 +102,7 @@ class CarvePageLoader
         if (!$range->ok || $range->end < $range->start) {
             return null;
         }
-        $blocks = Carve::parse($range->text)->children;
+        $blocks = Carve::parse($range->text, $this->parseOptions)->children;
         $text = implode(' ', array_map(static fn (BlockContent $block): string => $block instanceof Node ? Carve::plainText($block) : '', $blocks));
 
         return trim((string)preg_replace('/\s+/u', ' ', $text)) ?: null;

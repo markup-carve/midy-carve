@@ -30,7 +30,7 @@ class App extends MiDy
 }
 ```
 
-`register()` takes carve-php `Options` as a second argument, for example `new \MarkupCarve\Carve\Options(headingShift: 1)`. They apply to pages and to the filter.
+`register()` takes carve-php `Options` as a second argument, for example `new \MarkupCarve\Carve\Options(headingShift: 1)`. They apply to pages and to the filter, parser extensions and include resolvers too. MiDy checks only the `.crv` file itself for changes, so a change to an included file alone does not refresh the page index or a browser's cached copy.
 
 For a layout that does not write the page title, pass `keepTitleHeading: true` as the third argument. A leading level-1 heading still supplies the page title, but remains in the rendered body. Use `headingShift` in the second argument if the body heading needs a different level.
 

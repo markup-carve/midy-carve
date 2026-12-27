@@ -28,7 +28,9 @@ final class CarveSupport
     public static function register(ContainerBuilder $builder, ?Options $renderOptions = null, bool $keepTitleHeading = false): void
     {
         $builder->addDefinitions([
-            CarvePageLoader::class => autowire()->constructorParameter('keepTitleHeading', $keepTitleHeading),
+            CarvePageLoader::class => autowire()
+                ->constructorParameter('keepTitleHeading', $keepTitleHeading)
+                ->constructorParameter('renderOptions', $renderOptions),
             CarveFileParser::class => autowire()->constructorParameter('logger', get(LoggerInterface::class)),
             CarveLatteHandler::class => autowire()->constructorParameter('renderOptions', $renderOptions),
             CarveLatteExtension::class => autowire()->constructorParameter('renderOptions', $renderOptions),
