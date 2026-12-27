@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -22,6 +23,8 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
@@ -89,7 +92,7 @@ class CarvePageLoader
         $heading = $first === null ? null : $children[$first];
         if ($page->title === null && $heading instanceof Heading && $heading->level === 1) {
             $page->title = trim($this->visibleText->of($heading));
-            if (!$this->keepTitleHeading && !$this->bodyNeeds($heading, $children)) {
+            if (!$this->keepTitleHeading && !$this->bodyNeeds($heading, $tree, $source)) {
                 unset($children[$first]);
                 $children = array_values($children);
             }
@@ -108,16 +111,14 @@ class CarvePageLoader
     }
 
     /**
-     * Whether the page loses a footnote or the target of a link without its title heading.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node\Heading $heading
-     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * Whether the page loses a footnote, visible text or the target of a link without its title heading.
      */
-    private function bodyNeeds(Heading $heading, array $blocks): bool
+    private function bodyNeeds(Heading $heading, Document $tree, string $source): bool
     {
-        $targets = [];
+        $targets = ['#' . $heading->generatedId => true];
         foreach (new NodeWalker($heading)->all() as $node) {
-            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+            // The text of a cross-reference is known only when rendering, so the title lacks it.
+            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof Xref) {
                 return true;
             }
             if ($node instanceof Attributed) {
@@ -125,35 +126,33 @@ class CarvePageLoader
             }
         }
 
-        // A later heading with the same text has a numbered id, which changes when the title goes.
-        $text = Carve::plainText($heading);
-        foreach ($blocks as $block) {
-            if ($block instanceof Heading && Carve::plainText($block) === $text) {
-                $targets['#' . $block->generatedId] = true;
-            }
-        }
         unset($targets['#']);
+        // Without includes, a link into the page needs one of these in its source.
+        if ($this->parseOptions?->includes === null && !str_contains($source, '#') && !str_contains($source, '][')) {
+            return false;
+        }
 
-        return $this->linksTo($blocks, $targets);
+        return $this->linksTo($tree->children, $targets);
     }
 
     /**
-     * NodeWalker visits every slot of every node, which costs a quarter of the parse on a large page.
+     * Reads every property, because links also sit in titles, captions and cells; NodeWalker is several times slower.
      *
-     * @param array<mixed> $nodes
+     * @param object|array<mixed> $value
      * @param array<string, true> $targets
      */
-    private function linksTo(array $nodes, array $targets): bool
+    private function linksTo(object|array $value, array $targets): bool
     {
-        foreach ($nodes as $node) {
-            if (!$node instanceof Node || $node instanceof Text) {
-                continue;
-            }
-            if (($node instanceof Link || $node instanceof Xref) && isset($targets[rawurldecode($node->href ?? '')])) {
+        if ($value instanceof Link || $value instanceof Xref) {
+            $href = rawurldecode($value->href ?? '');
+            // Later headings with the same id are numbered, and their numbers change when the title goes.
+            if (isset($targets[$href]) || isset($targets[(string)preg_replace('/-\d+$/D', '', $href)])) {
                 return true;
             }
-            foreach ([$node->children ?? null, [$node->caption ?? null]] as $slot) {
-                if (is_array($slot) && $this->linksTo($slot, $targets)) {
+        }
+        foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
+            if (is_array($part) || (is_object($part) && !$part instanceof Text && !$part instanceof Position && !$part instanceof Attributes)) {
+                if ($this->linksTo($part, $targets)) {
                     return true;
                 }
             }

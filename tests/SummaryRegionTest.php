@@ -24,6 +24,7 @@ class SummaryRegionTest extends TestCase
             'inline content' => ["> A [link](https://example.com), `code` and *bold*.\n\nx^[note]", 'A link, code and bold. x'],
             'typography and symbol' => ['A -- B :heart:', 'A -- B ♥'],
             'captioned image' => ["![Alt](a.png)\n^ Caption", 'Alt'],
+            'symbol in a caption' => ["![Alt](a.png)\n^ :heart:", 'Alt'],
             'nothing visible' => ['%% comment', null],
         ];
     }

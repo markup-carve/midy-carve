@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\MiDy;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Symbol;
@@ -38,7 +39,7 @@ final readonly class VisibleText
         }
 
         $text = Carve::plainText($node);
-        $children = new NodeWalker($node)->children($node);
+        $children = array_filter(new NodeWalker($node)->children($node), static fn (Node $child): bool => !$child instanceof Caption);
         // Where the engine's text is not that of the children, as for a footnote or ruby, the engine decides.
         if ($children === [] || $node instanceof InlineFootnote || Carve::plainText($children) !== $text) {
             return $text;

@@ -22,6 +22,9 @@ class TitleHeadingTest extends TestCase
             'explicit id' => ["{#intro}\n= One\n\n[Go](#intro)", '<section id="intro">'],
             'id inside the heading' => ["= One [part]{#in}\n\n[Go](#in)", '<span id="in">part</span>'],
             'numbered id of a later heading' => ["= One\n\n[Go](#One-2)\n\n== One", '<section id="One-2">'],
+            'numbered id of a heading with other text' => ["= One!\n\n[Go](#One-2)\n\n> == One", '<section id="One">'],
+            'link in a title' => ["= One\n\n::: note \"[Go](#One)\"\nBody\n:::", '<section id="One">'],
+            'cross-reference as the title' => ["= </#Two>\n\n== Two", '<h1><a href="#Two">Two</a></h1>'],
             'link in a caption' => ["= One\n\n![Alt](a.png)\n^ See [Go](#One)", '<section id="One">'],
             'footnote' => ["= One[^x]\n\nBody.\n\n[^x]: Important.", '<p>Important.'],
             'inline footnote' => ["= One^[Important.]\n\nBody.", '<p>Important.'],
@@ -36,11 +39,11 @@ class TitleHeadingTest extends TestCase
 
     public function testUnneededHeadingIsRemoved(): void
     {
-        $html = PageSite::body("= Step\n\n[Go](#Step-2) and [out](https://example.com/#Step)\n\n== Step 2");
+        $html = PageSite::body("= Step\n\n[Go](#Next) and [out](https://example.com/#Step)\n\n== Next");
 
         $this->assertStringContainsString('<title>Step</title>', $html);
         $this->assertStringNotContainsString('<section id="Step">', $html);
-        $this->assertStringContainsString('<section id="Step-2">', $html);
+        $this->assertStringContainsString('<section id="Next">', $html);
     }
 
     public function testCommentsMayPrecedeTheTitle(): void
