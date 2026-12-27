@@ -14,12 +14,14 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -29,6 +31,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
+use stdClass;
 use Symfony\Component\Yaml\Yaml;
 use Throwable;
 use UnexpectedValueException;
@@ -42,6 +45,8 @@ class CarvePageLoader
         '' => 'yaml',
         'yml' => 'yaml',
     ];
+
+    private const int JSON_DEPTH = 100_000;
 
     private readonly ?Options $parseOptions;
 
@@ -92,9 +97,8 @@ class CarvePageLoader
         $heading = $first === null ? null : $children[$first];
         if ($page->title === null && $heading instanceof Heading && $heading->level === 1) {
             $page->title = trim($this->visibleText->of($heading));
-            if (!$this->keepTitleHeading && !$this->bodyNeeds($heading, $tree, $source)) {
-                unset($children[$first]);
-                $children = array_values($children);
+            if (!$this->keepTitleHeading) {
+                $children = $this->withoutHeading($first, $heading, $page->title, $tree->withChildren($children), $source);
             }
         }
 
@@ -111,89 +115,127 @@ class CarvePageLoader
     }
 
     /**
-     * Whether the page loses a footnote, visible text or the target of a link without its title heading.
+     * The blocks without the title heading, unless something in the heading would be lost. Where the page links to the
+     * heading, an empty block keeps its id.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
      */
-    private function bodyNeeds(Heading $heading, Document $tree, string $source): bool
+    private function withoutHeading(int $index, Heading $heading, string $title, Document $tree, string $source): array
     {
-        $targets = ['#' . $heading->generatedId => true];
+        $inner = [];
+        $snippet = false;
         foreach (new NodeWalker($heading)->all() as $node) {
             // The text of a cross-reference is known only when rendering, so the title lacks it.
             if ($node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof Xref) {
-                return true;
+                return $tree->children;
             }
-            if ($node instanceof Attributed) {
-                $targets['#' . $node->attributes()?->id] = true;
+            $snippet = $snippet || $node instanceof SnippetUse;
+            if ($node !== $heading && $node instanceof Attributed && $node->attributes()?->id !== null) {
+                $inner['#' . $node->attributes()->id] = true;
             }
         }
 
+        $id = $heading->attrs->id ?? $heading->generatedId;
+        $links = $referring = [];
         // Without includes, a link into the page needs one of these in its source.
-        if ($this->parseOptions?->includes === null && !str_contains($source, '#') && !str_contains($source, '][')) {
-            return false;
+        if ($this->parseOptions?->includes !== null || str_contains($source, '#') || str_contains($source, '][')) {
+            foreach ($tree->children as $position => $block) {
+                $found = [];
+                $this->collect($block, $found);
+                $links += $found;
+                if ($found["#$id"] ?? false) {
+                    $referring[$position] = $block;
+                }
+            }
+        }
+        // The id of a heading with a snippet is known only when rendering.
+        if (array_intersect_key($links, $inner) !== [] || ($snippet && $links !== [])) {
+            return $tree->children;
         }
 
-        $links = $headings = [];
-        $this->collect($tree->children, $links, $headings);
-        unset($targets['#']);
+        $children = $tree->children;
+        // The id also keeps the numbers that later headings with the same text get.
+        if ($id === null || (!isset($links["#$id"]) && preg_grep('/-\d+$/D', array_keys($links)) === [])) {
+            unset($children[$index]);
 
-        if (array_intersect_key($links, $targets) !== []) {
-            return true;
+            return array_values($children);
+        }
+        $children[$index] = new Div([], attrs: new Attributes($id));
+        if ($referring === []) {
+            return array_values($children);
         }
 
-        // Rendering is expensive, and only a numbered heading or a snippet in a heading can make a difference.
-        $numbered = array_filter($headings, static fn (Heading $other): bool => preg_match('/-\d+$/D', (string)$other->generatedId) === 1 && isset($links["#$other->generatedId"]));
+        $changed = $this->withoutReferences($tree->withChildren(array_values($referring)), "#$id", $title)->children;
+        $definitions = array_splice($changed, count($referring));
 
-        return ($numbered !== [] || ($links !== [] && str_contains($source, '{{'))) && $this->renumbers($heading, $tree, $links);
+        return [...array_replace($children, array_combine(array_keys($referring), $changed)), ...$definitions];
     }
 
     /**
-     * Whether a link leads to the title or to a later heading whose id changes once the title heading is gone.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node\Heading $title
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param array<string, true> $links
+     * Makes references to a heading work without it, because Carve resolves references again when it renders:
+     * a cross-reference becomes a link, and `[text][Heading]` gets a link definition.
      */
-    private function renumbers(Heading $title, Document $tree, array $links): bool
+    private function withoutReferences(Document $tree, string $href, string $title): Document
     {
-        $rest = array_values(array_filter($tree->children, static fn (BlockContent $block): bool => $block !== $title));
-        $after = $this->renderedIds($tree->withChildren($rest));
-        foreach ($this->renderedIds($tree) as $index => $id) {
-            // The title is the first heading.
-            if ($id !== null && isset($links["#$id"]) && ($index === 0 || $id !== ($after[$index - 1] ?? null))) {
-                return true;
+        $json = json_decode(Carve::encodeTree($tree), false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
+        if (!$json instanceof stdClass) {
+            return $tree;
+        }
+        // An authored definition of the same key comes first and wins.
+        foreach (array_unique($this->replaceReferences($json, $href, $title)) as $key) {
+            $json->children[] = ['type' => 'link_reference_definition', 'namespace' => 'link', 'key' => $key, 'href' => $href];
+        }
+
+        return Carve::decodeTree(
+            json_encode($json, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION, self::JSON_DEPTH),
+            $this->parseOptions === null ? null : new Options(extensions: $this->parseOptions->extensions),
+        );
+    }
+
+    /**
+     * @param \stdClass|array<mixed> $value
+     * @param string $href
+     * @param string $title
+     *
+     * @return list<string> The keys of the references that need a definition.
+     */
+    private function replaceReferences(stdClass|array $value, string $href, string $title): array
+    {
+        $keys = [];
+        if ($value instanceof stdClass && ($value->href ?? null) === $href && isset($value->key)) {
+            if ($value->type === 'xref') {
+                unset($value->key, $value->namespace);
+                $value->type = 'link';
+                $value->children = [['type' => 'text', 'value' => $title]];
+            } elseif ($value->type === 'link') {
+                $keys[] = (string)$value->key;
+            }
+        }
+        foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
+            if (is_array($part) || $part instanceof stdClass) {
+                array_push($keys, ...$this->replaceReferences($part, $href, $title));
             }
         }
 
-        return false;
+        return $keys;
     }
 
     /**
-     * @return list<string|null>
-     */
-    private function renderedIds(Document $tree): array
-    {
-        $links = $headings = [];
-        $this->collect(Carve::renderView($tree, $this->renderOptions)->tree()->children, $links, $headings);
-
-        return array_map(static fn (Heading $heading): ?string => $heading->generatedId, $headings);
-    }
-
-    /**
+     * Collects the link targets inside the page, with whether a reference leads there.
      * Reads every property, because links also sit in titles, captions and cells; NodeWalker is several times slower.
      *
      * @param object|array<mixed> $value
-     * @param array<string, true> $links
-     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
+     * @param array<string, bool> $links
      */
-    private function collect(object|array $value, array &$links, array &$headings): void
+    private function collect(object|array $value, array &$links): void
     {
-        if ($value instanceof Heading) {
-            $headings[] = $value;
-        } elseif (($value instanceof Link || $value instanceof Xref) && str_starts_with($value->href ?? '', '#')) {
-            $links[rawurldecode((string)$value->href)] = true;
+        if (($value instanceof Link || $value instanceof Xref) && str_starts_with($value->href ?? '', '#')) {
+            $target = rawurldecode((string)$value->href);
+            $links[$target] = ($links[$target] ?? false) || $value->key !== null;
         }
         foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
             if (is_array($part) || (is_object($part) && !$part instanceof Text && !$part instanceof Position && !$part instanceof Attributes)) {
-                $this->collect($part, $links, $headings);
+                $this->collect($part, $links);
             }
         }
     }
