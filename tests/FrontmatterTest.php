@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Stringable;
 use Symfony\Component\Filesystem\Filesystem;
 use function DI\value;
@@ -68,6 +69,7 @@ class FrontmatterTest extends TestCase
             'YAML scalar' => ["---\njust text\n---\n"],
             'JSON syntax' => ["---json\n{bad}\n---\n"],
             'TOML syntax' => ["---toml\nx =\n---\n"],
+            'value MiDy cannot store' => ["---\nother: .inf\n---\n"],
             'wrong type' => ["---\ntitle: 123\n---\n"],
         ];
     }
@@ -112,6 +114,42 @@ class FrontmatterTest extends TestCase
         $this->assertSame(404, $bad->getStatusCode());
         $this->assertStringNotContainsString('Hidden body', (string)$bad->getBody());
         $this->assertStringStartsWith("Invalid frontmatter in {$this->tmp}/routes/bad.crv: ", $logger->messages[0] ?? '');
+    }
+
+    public function testCorrectedPageIsBack(): void
+    {
+        $bad = $this->tmp . '/routes/bad.crv';
+        file_put_contents($bad, "---\ntitle: [\n---\n\nBody");
+        touch($bad, time() - 10);
+        touch($this->tmp . '/routes', time() - 10);
+        $this->assertSame(404, $this->get($this->app(new NullLogger()), '/bad')->getStatusCode());
+
+        file_put_contents($bad, "---\ntitle: Fixed\n---\n\nBody");
+        $this->assertSame(200, $this->get($this->app(new NullLogger()), '/bad')->getStatusCode());
+    }
+
+    public function testInvalidIndexOfASubfolderLeavesTheParentAvailable(): void
+    {
+        mkdir($this->tmp . '/routes/sub');
+        file_put_contents($this->tmp . '/routes/ok.crv', 'Fine.');
+        file_put_contents($this->tmp . '/routes/sub/index.crv', "---\ntitle: [\n---\n\nBody");
+        file_put_contents($this->tmp . '/routes/sub/page.crv', 'Inside.');
+        $app = $this->app(new NullLogger());
+
+        $this->assertSame(200, $this->get($app, '/ok')->getStatusCode());
+        $this->assertSame(200, $this->get($app, '/sub/page')->getStatusCode());
+        $this->assertSame(404, $this->get($app, '/sub')->getStatusCode());
+    }
+
+    public function testInvalidVariantLeavesTheOtherVariantAvailable(): void
+    {
+        file_put_contents($this->tmp . '/routes/both.crv', "---\ntitle: [\n---\n\nBody");
+        file_put_contents($this->tmp . '/routes/both.html', '<p>Other variant</p>');
+        $app = $this->app(new NullLogger());
+
+        $response = $this->get($app, '/both');
+        $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
+        $this->assertStringContainsString('Other variant', (string)$response->getBody());
     }
 
     public function testLaterTypedBlockIsNoPageMetadata(): void

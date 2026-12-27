@@ -134,6 +134,8 @@ class CarvePageLoader
         $other = array_intersect_key($metadata, ['other' => true]);
         $page = $this->serde->deserialize(array_diff_key($metadata, $other), from: 'array', to: CarvePage::class);
         $page->other = $other + $page->other;
+        // MiDy stores these as JSON and would fail for the whole folder.
+        json_encode([$page->tags, $page->other], JSON_THROW_ON_ERROR);
 
         return $page;
     }
