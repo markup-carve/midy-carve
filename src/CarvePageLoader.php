@@ -14,17 +14,18 @@ use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
+use Symfony\Component\Yaml\Yaml;
+use Throwable;
+use UnexpectedValueException;
 
 class CarvePageLoader
 {
     /**
-     * Frontmatter format names Serde can read; an unnamed block is YAML, as in MiDy's Markdown pages.
+     * Other names of the frontmatter formats; an unnamed block is YAML, as in MiDy's Markdown pages.
      */
     private const array FORMATS = [
         '' => 'yaml',
-        'yaml' => 'yaml',
         'yml' => 'yaml',
-        'json' => 'json',
     ];
 
     public function __construct(
@@ -33,6 +34,9 @@ class CarvePageLoader
     ) {
     }
 
+    /**
+     * @throws \MarkupCarve\MiDy\InvalidFrontmatter
+     */
     public function load(string $file): ?CarveDocument
     {
         $source = @file_get_contents($file);
@@ -45,7 +49,14 @@ class CarvePageLoader
 
         $page = new CarvePage();
         if ($children && $children[0] instanceof Frontmatter) {
-            $page = $this->metadata($children[0]) ?? $page;
+            // Only a block that opens on line 1 describes the document; a later typed block does not.
+            if ($children[0]->pos?->startLine === 1) {
+                try {
+                    $page = $this->metadata($children[0]) ?? $page;
+                } catch (Throwable $e) {
+                    throw new InvalidFrontmatter($file, $e);
+                }
+            }
             array_shift($children);
         }
 
@@ -89,22 +100,40 @@ class CarvePageLoader
 
     private function metadata(Frontmatter $frontmatter): ?CarvePage
     {
-        if (strtolower($frontmatter->format) === 'toml') {
-            return $this->tomlMetadata(trim($frontmatter->value));
-        }
-
-        $format = self::FORMATS[strtolower($frontmatter->format)] ?? null;
-        $value = trim($frontmatter->value);
-        if ($format === null || $value === '') {
+        // Trailing whitespace can belong to a YAML block scalar.
+        $value = ltrim($frontmatter->value);
+        $format = strtolower($frontmatter->format);
+        if ($value === '') {
             return null;
         }
 
-        return $this->serde->deserialize($value, from: $format, to: CarvePage::class);
+        $metadata = match (self::FORMATS[$format] ?? $format) {
+            'yaml' => Yaml::parse($value),
+            'json' => json_decode($value, true, 512, JSON_THROW_ON_ERROR),
+            'toml' => $this->decodeToml($value),
+            default => null,
+        };
+        if ($metadata === null) {
+            return null;
+        }
+        if (!is_array($metadata)) {
+            throw new UnexpectedValueException('Expected keys with values, got a single value.');
+        }
+
+        // Serde drops an input key with the name of the flattened property.
+        $other = array_intersect_key($metadata, ['other' => true]);
+        $page = $this->serde->deserialize(array_diff_key($metadata, $other), from: 'array', to: CarvePage::class);
+        $page->other = $other + $page->other;
+
+        return $page;
     }
 
-    private function tomlMetadata(string $value): ?CarvePage
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function decodeToml(string $value): ?array
     {
-        if ($value === '' || !class_exists(Toml::class)) {
+        if (!class_exists(Toml::class)) {
             return null;
         }
 
@@ -115,6 +144,6 @@ class CarvePageLoader
             }
         }
 
-        return $this->serde->deserialize($metadata, from: 'array', to: CarvePage::class);
+        return $metadata;
     }
 }

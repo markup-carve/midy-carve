@@ -10,8 +10,10 @@ use DI\ContainerBuilder;
 use Latte\Engine;
 use MarkupCarve\Carve\Options;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 use function DI\autowire;
 use function DI\decorate;
+use function DI\get;
 
 /**
  * Adds .crv pages and the `|carve` filter to a MiDy app; call it from `extendContainer()`.
@@ -27,7 +29,7 @@ final class CarveSupport
     {
         $builder->addDefinitions([
             CarvePageLoader::class => autowire()->constructorParameter('keepTitleHeading', $keepTitleHeading),
-            CarveFileParser::class => autowire(),
+            CarveFileParser::class => autowire()->constructorParameter('logger', get(LoggerInterface::class)),
             CarveLatteHandler::class => autowire()->constructorParameter('renderOptions', $renderOptions),
             CarveLatteExtension::class => autowire()->constructorParameter('renderOptions', $renderOptions),
             MultiplexedFileParser::class => decorate(static function (MultiplexedFileParser $parser, ContainerInterface $c) {

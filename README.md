@@ -62,6 +62,8 @@ Metadata:
 
 Quote dates in YAML. MiDy reads an unquoted `2026-12-01 10:00:00` as a number and rejects it.
 
+Frontmatter that cannot be read, or that holds a value of the wrong type, leaves its page out of the site: the page returns 404 and the other pages of the folder keep working. The error is logged with the file name. MiDy's default `Psr\Log\LoggerInterface` discards messages, so define another logger in `extendContainer()` to see it. One case is not covered: MiDy 0.5.2 fails for the whole parent folder when the `index.crv` of a subfolder is rejected.
+
 For TOML frontmatter, install the optional parser with `composer require php-collective/toml`. TOML dates may be unquoted:
 
 ```crv
