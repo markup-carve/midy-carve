@@ -79,6 +79,7 @@ class TitleHeadingTest extends TestCase
         return [
             'top, numbered and outside' => ["{#intro}\n= Step\n\n[Top](#) [Go](#Other-2) and [out](https://example.com/#intro)\n\n== Other\n\n== Other"],
             'reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Other\n\n" . '{$foo}: </#Other>'],
+            'authored number in decomposed form' => ["= Step [Part]{id=\"cafe\u{301}-1\"}\n\n[Go](#cafe\u{301}-2)\n\n{id=\"cafe\u{301}-2\"}\n== Next"],
             'authored number' => ["= Step [Part]{#part-1}\n\n[Go](#part-2)\n\n{#part-2}\n== Next"],
         ];
     }
@@ -89,7 +90,7 @@ class TitleHeadingTest extends TestCase
         $html = PageSite::body($source);
 
         $this->assertStringContainsString('<title>Step', $html);
-        $this->assertDoesNotMatchRegularExpression('/id="(Step|intro|part-1)/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="(Step|intro|part-1|cafe\x{301}-1)/u', $html);
     }
 
     public function testCommentsMayPrecedeTheTitle(): void

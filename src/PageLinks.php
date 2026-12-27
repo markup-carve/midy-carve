@@ -19,7 +19,9 @@ use Normalizer;
 final class PageLinks
 {
     /**
-     * @var array<string, true>
+     * Linked ids as written, each with its normalized form.
+     *
+     * @var array<string>
      */
     private array $links = [];
 
@@ -56,11 +58,11 @@ final class PageLinks
     public function dependsOn(string $id): bool
     {
         $id = $this->normalized($id);
-        if (isset($this->links[$id])) {
+        if (in_array($id, $this->links, true)) {
             return true;
         }
         $base = (string)preg_replace('/(-\d+)+$/D', '', $id);
-        $numbered = preg_grep('/^' . preg_quote($base, '/') . '(-\d+)+$/Di', array_keys(array_diff_key($this->links, $this->authored)));
+        $numbered = preg_grep('/^' . preg_quote($base, '/') . '(-\d+)+$/Di', array_diff_key($this->links, $this->authored));
 
         return $numbered !== [];
     }
@@ -100,10 +102,9 @@ final class PageLinks
             return;
         }
 
-        $target = $this->normalized($target);
-        $this->links[$target] = true;
+        $this->links[$target] = $this->normalized($target);
         if ($link->key !== null) {
-            $this->references[$target] = true;
+            $this->references[$this->links[$target]] = true;
         }
     }
 
