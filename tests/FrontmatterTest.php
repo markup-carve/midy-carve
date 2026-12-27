@@ -143,13 +143,18 @@ class FrontmatterTest extends TestCase
 
     public function testInvalidVariantLeavesTheOtherVariantAvailable(): void
     {
-        file_put_contents($this->tmp . '/routes/both.crv', "---\ntitle: [\n---\n\nBody");
-        file_put_contents($this->tmp . '/routes/both.html', '<p>Other variant</p>');
+        file_put_contents($this->tmp . '/routes/1_both.crv', "---\ntitle: [\n---\n\nBody");
+        file_put_contents($this->tmp . '/routes/2_both.md', 'Other variant');
         $app = $this->app(new NullLogger());
 
         $response = $this->get($app, '/both');
         $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
         $this->assertStringContainsString('Other variant', (string)$response->getBody());
+    }
+
+    public function testInternalMarkerCannotBeSetByAPage(): void
+    {
+        $this->assertSame(['a' => 1], $this->load("---\nmidy-carve:invalid: false\na: 1\n---\n")->page->other);
     }
 
     public function testLaterTypedBlockIsNoPageMetadata(): void
