@@ -25,6 +25,8 @@ use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
@@ -110,7 +112,7 @@ class CarvePageLoader
 
     /**
      * The blocks without the title heading, unless a reference needs the heading or something in it would be lost.
-     * Where the page has a plain link to the heading, an empty block keeps its id.
+     * Where the page links to the heading, an empty block keeps its id.
      *
      * @return list<\MarkupCarve\Carve\Ast\BlockContent>
      */
@@ -138,12 +140,32 @@ class CarvePageLoader
 
         $links = new PageLinks($rest);
         $id = $heading->attrs->id ?? $heading->generatedId;
-        // Carve resolves references again when it renders, and it needs the heading for that.
-        if ($links->refersTo((string)$id) || array_any($inner, $links->dependsOn(...))) {
+        if ($links->needsHeading((string)$id) || array_any($inner, $links->dependsOn(...))) {
+            return $tree->children;
+        }
+        if ($id === null || !$links->dependsOn($id)) {
+            return $rest;
+        }
+
+        if ($links->refersTo($id) && $this->rendersReferencesItsOwnWay()) {
             return $tree->children;
         }
 
-        return $id !== null && $links->dependsOn($id) ? [new Div([], attrs: new Attributes($id)), ...$rest] : $rest;
+        // Carve resolves references again when it renders, and it would need the heading for that.
+        $title = new VisibleText($this->renderOptions, symbols: false)->of($heading);
+
+        return [new Div([], attrs: new Attributes($id)), ...$links->withoutReferences($id, $title)];
+    }
+
+    /**
+     * Whether a plain link would differ from the reference: a render profile can drop the block that keeps the id, and
+     * an extension can change the document or the quotes in the title.
+     */
+    private function rendersReferencesItsOwnWay(): bool
+    {
+        $options = $this->renderOptions;
+
+        return $options !== null && ($options->profile !== RenderProfile::Full || array_any($options->extensions, static fn (ExtensionDefinition $extension): bool => $extension->documentTransform !== null || $extension->quotes !== null || $extension->apostrophe !== null));
     }
 
     /**
