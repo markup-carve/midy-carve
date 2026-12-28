@@ -6,11 +6,15 @@ namespace MarkupCarve\MiDy;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -43,6 +47,13 @@ final class PageLinks
     private array $fixed = [];
 
     /**
+     * Keys of the link definitions. A link to one gets its target and attributes there, not from a heading.
+     *
+     * @var array<string, true>
+     */
+    private array $definitions = [];
+
+    /**
      * Object ids of the nodes that are or hold a reference.
      *
      * @var array<int, true>
@@ -61,6 +72,11 @@ final class PageLinks
      */
     public function __construct(private readonly array $blocks)
     {
+        foreach ($blocks as $block) {
+            if ($block instanceof LinkReferenceDefinition) {
+                $this->definitions[(string)$block->key] = true;
+            }
+        }
         $this->collect($blocks, false, false);
     }
 
@@ -116,27 +132,29 @@ final class PageLinks
      *
      * @param object|array<mixed> $value
      * @param bool $unresolved References in a snippet have no target yet.
-     * @param bool $inHeading
+     * @param bool $inLabel Whether Carve derives an id or a number from the text around.
      *
      * @return bool Whether the value is or holds a reference.
      */
-    private function collect(object|array $value, bool $unresolved, bool $inHeading): bool
+    private function collect(object|array $value, bool $unresolved, bool $inLabel): bool
     {
         $holds = false;
         if ($value instanceof Link || $value instanceof Xref) {
-            $this->add($value, $unresolved, $inHeading);
-            $holds = $value->key !== null;
+            $this->add($value, $unresolved, $inLabel);
+            $holds = $this->isReference($value);
         } elseif ($value instanceof Heading) {
-            $inHeading = true;
+            $inLabel = true;
             if ($value->attrs?->id !== null) {
                 $this->authored[$value->attrs->id] = true;
             }
+        } elseif ($value instanceof Caption) {
+            $inLabel = $inLabel || $this->isNumbered($value);
         } elseif ($value instanceof SnippetDefinition) {
             $unresolved = true;
         }
         foreach (is_array($value) ? $value : get_object_vars($value) as $part) {
             if (is_array($part) || (is_object($part) && !$part instanceof Text && !$part instanceof Position && !$part instanceof Attributes)) {
-                $holds = $this->collect($part, $unresolved, $inHeading) || $holds;
+                $holds = $this->collect($part, $unresolved, $inLabel) || $holds;
             }
         }
         if ($holds && is_object($value)) {
@@ -178,7 +196,7 @@ final class PageLinks
                 $value = $value->{'with' . ucfirst($name)}($new);
             }
         }
-        $isReference = ($value instanceof Link || $value instanceof Xref) && $value->key !== null && $value->href !== null;
+        $isReference = ($value instanceof Link || $value instanceof Xref) && $value->href !== null && $this->isReference($value);
 
         return $isReference && $this->normalized(rawurldecode($value->href)) === $href ? $this->plainLink($value, $title) : $value;
     }
@@ -212,7 +230,23 @@ final class PageLinks
         );
     }
 
-    private function add(Link|Xref $link, bool $unresolved, bool $inHeading): void
+    private function isReference(Link|Xref $link): bool
+    {
+        return $link->key !== null && !($link instanceof Link && isset($this->definitions[$link->key]));
+    }
+
+    private function isNumbered(Caption $caption): bool
+    {
+        foreach (new NodeWalker($caption)->all() as $node) {
+            if ($node instanceof CaptionNumber) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function add(Link|Xref $link, bool $unresolved, bool $inLabel): void
     {
         $target = null;
         if ($link->href !== null) {
@@ -228,12 +262,12 @@ final class PageLinks
         $id = $this->normalized($target);
         // Such a reference takes the first id in any form, so an authored id in another form does not settle it.
         $this->links[$link->href === null ? $id : $target] = $id;
-        if ($link->key === null) {
+        if (!$this->isReference($link)) {
             return;
         }
         $this->references[$id] = true;
-        // The generated id of a heading leaves out the text of a cross-reference, but not that of a link.
-        if ($unresolved || ($inHeading && $link instanceof Xref)) {
+        // The id of a heading and the number of a caption ignore the text of a cross-reference, but not that of a link.
+        if ($unresolved || ($inLabel && $link instanceof Xref)) {
             $this->fixed[$id] = true;
         }
     }

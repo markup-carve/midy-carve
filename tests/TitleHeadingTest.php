@@ -6,6 +6,8 @@ namespace MarkupCarve\MiDy\Test;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Extension\SmartQuotes;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -56,6 +58,7 @@ class TitleHeadingTest extends TestCase
         return [
             'linked id inside the heading' => ["= One [part]{#in}\n\n[Go](#in)", '<span id="in">part</span>'],
             'cross-reference in a heading' => ["= One\n\n== </#One>\n\n[Go](#s)", '<section id="s">'],
+            'cross-reference in a numbered caption' => ["= One\n\n![A](a.png)\n^ Figure </#One> #. First\n\n![B](b.png)\n^ Figure #. Second", 'Figure 2. Second'],
             'reference in a snippet' => ["= One\n\n[Go](#One) " . '{{ $foo }}' . "\n\n" . '{$foo}: </#One>', '<a href="#One">Go</a> <a href="#One">One</a>'],
             'reference to a title with a snippet' => ['= Step {{ $n }}' . "\n\n</#Step-2>\n\n" . '{$n}: 2', '<a href="#Step-2">Step 2</a>'],
             'decomposed id' => ["{id=\"Cafe\u{301}\"}\n= One\n\n" . '{{ $foo }}' . "\n\n" . '{$foo}: ' . "</#Cafe\u{301}>", '">One</a>'],
@@ -86,6 +89,7 @@ class TitleHeadingTest extends TestCase
             'other references' => ["= One\n\n</#One> </#Two> [Go][Two]\n\n== Two", '<p><a href="#One">One</a> <a href="#Two">Two</a> <a href="#Two">Go</a></p>', null],
             'reference link in a heading' => ["= One\n\n== [Go][One]", '<h2><a href="#One">Go</a></h2>', null],
             'definition with a tooltip' => ["= One\n\n[Go][top]\n\n[top]: #One \"Up\"", '<a href="#One" title="Up">Go</a>', null],
+            'definition with attributes' => ["= One\n\n[Go][top] [Next](#jump)\n\n[top]: #One {#jump .foo}", '<a href="#One" id="jump" class="foo">Go</a> <a href="#jump">Next</a>', null],
             'caption' => ["= One\n\n![Alt](a.png)\n^ See </#One>", '<figcaption>See <a href="#One">One</a></figcaption>', null],
             'list, table and footnote' => ["= One\n\n- </#One>\n\n|= A |\n| </#One> |\n\nx[^n]\n\n[^n]: </#One>", '<td><a href="#One">One</a></td>', null],
             'title of an extension' => ["= One\n\n::: details \"See </#One>\"\nBody\n:::", '<summary>See <a href="#One">One</a></summary>', new Options(extensions: [Name::Details])],
@@ -103,6 +107,15 @@ class TitleHeadingTest extends TestCase
         $this->assertStringContainsString('<main><div id="', $html);
         $this->assertStringContainsString($expected, $html);
         $this->assertStringContainsString($expected, Carve::render($source, $options));
+    }
+
+    public function testHeadingStaysWhereCarveRendersReferencesItsOwnWay(): void
+    {
+        $profile = PageSite::body("= One\n\n</#One>", new Options(profile: RenderProfile::Comment));
+        $quotes = PageSite::body("{#a}\n= \"One\"\n\n</#a>", new Options(extensions: [SmartQuotes::bundle('de')]));
+
+        $this->assertStringNotContainsString('<a href="#One"', $profile);
+        $this->assertStringContainsString('<a href="#a">„One“</a>', $quotes);
     }
 
     public function testHeadingStaysForAnExtensionThatHandlesReferences(): void

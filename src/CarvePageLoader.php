@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PhpCollective\Toml\Toml;
 use PhpCollective\Toml\TomlVersion;
@@ -146,8 +147,7 @@ class CarvePageLoader
             return $rest;
         }
 
-        // An extension that changes the document can treat references in its own way.
-        if ($links->refersTo($id) && array_any($this->renderOptions->extensions ?? [], static fn (ExtensionDefinition $extension): bool => $extension->documentTransform !== null)) {
+        if ($links->refersTo($id) && $this->rendersReferencesItsOwnWay()) {
             return $tree->children;
         }
 
@@ -155,6 +155,17 @@ class CarvePageLoader
         $title = new VisibleText($this->renderOptions, symbols: false)->of($heading);
 
         return [new Div([], attrs: new Attributes($id)), ...$links->withoutReferences($id, $title)];
+    }
+
+    /**
+     * Whether a plain link would differ from the reference: a render profile can drop the block that keeps the id, and
+     * an extension can change the document or the quotes in the title.
+     */
+    private function rendersReferencesItsOwnWay(): bool
+    {
+        $options = $this->renderOptions;
+
+        return $options !== null && ($options->profile !== RenderProfile::Full || array_any($options->extensions, static fn (ExtensionDefinition $extension): bool => $extension->documentTransform !== null || $extension->quotes !== null || $extension->apostrophe !== null));
     }
 
     /**
