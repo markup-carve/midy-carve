@@ -252,8 +252,11 @@ final class PageLinks
         if ($link->href !== null) {
             $href = rawurldecode($link->href);
             $target = strlen($href) > 1 && $href[0] === '#' ? substr($href, 1) : null;
+        } elseif ($link instanceof Xref) {
+            // The target can be a heading whose text comes from a snippet.
+            $target = $link->key;
         } elseif ($unresolved && $link->key !== null) {
-            $target = $link instanceof Xref ? $link->key : '';
+            $target = '';
         }
         if ($target === null) {
             return;

@@ -31,6 +31,7 @@ class TitleHeadingTest extends TestCase
             'numbered reference in a snippet' => ['= Step' . "\n\n" . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: </#Step-2>', ['<a href="#Step-2">Step</a>']],
             'authored number in another form' => ["= Café\n\n[Go](#Café-2)\n\n== Café\n\n{id=\"Cafe\u{301}-2\"}\n== Next", ['<section id="Café-2">']],
             'authored number in another form after a snippet reference' => ["= Café\n\n" . '{{ $foo }}' . "\n\n== Café\n\n{id=\"Cafe\u{301}-2\"}\n== Next\n\n" . '{$foo}: ' . "</#Cafe\u{301}-2>", ['<div id="Café">', '<a href="#Café-2">Café</a>', '<section id="Café-2">']],
+            'cross-reference to a heading with a snippet' => ['= Step' . "\n\n</#Step-2>\n\n== " . '{{ $foo }}' . "\n\n" . '{$foo}: Step', ['<a href="#Step-2">Step</a>', '<section id="Step-2">']],
             'number moved by a snippet' => ['= Step' . "\n\n[Go](#Step-3)\n\n== " . '{{ $foo }}' . "\n\n== Step\n\n" . '{$foo}: Step', ['<section id="Step-3">']],
         ];
     }
